@@ -6,17 +6,20 @@ import { createAdminClient } from "@/lib/supabase/admin";
 // vendas do CRM (crm-vendas), funil/etapas do CRM (crm-sync) e o worker (rapido = WhatsApp e audios, ciclo = auditoria e importacao
 // de conversas, crm = follow-ups e ligacoes). Os tokens ficam no banco (funcoes security definer); a tela recebe so os numeros dos pedidos.
 // Quem ve a apresentacao pode pedir: as rotinas so leem as fontes e gravam no banco, nao mostram nada de outra pessoa.
-export async function atualizarTudoAgora(): Promise<{ ids?: number[]; erro?: string }> {
+// essenciais = o que muda o faturamento e o funil (vendas e etapas do CRM): o botao espera so por elas.
+// demais = WhatsApp, auditoria (IA), ligacoes e follow-ups: pesadas, terminam em segundo plano e a tela se atualiza de novo quando acabam.
+export async function atualizarTudoAgora(): Promise<{ essenciais?: number[]; demais?: number[]; erro?: string }> {
   await exigirPerfil();
   const db = createAdminClient();
-  const pedidos = await Promise.all([
+  const pegar = (r: { error: unknown; data: unknown }) => (!r.error && r.data != null ? [Number(r.data)] : []);
+  const [vendas, sync, rapido, ciclo, crm, followups] = await Promise.all([
     db.rpc("crm_disparar_vendas"), db.rpc("crm_disparar_sync"),
     db.rpc("worker_disparar", { p_tarefa: "rapido" }), db.rpc("worker_disparar", { p_tarefa: "ciclo" }), db.rpc("worker_disparar", { p_tarefa: "crm" }),
     db.rpc("worker_disparar", { p_tarefa: "followups" }), // refaz o retrato dos follow-ups atrasados na hora
   ]);
-  const ids = pedidos.filter((r) => !r.error && r.data != null).map((r) => Number(r.data));
-  if (!ids.length) return { erro: "Não foi possível pedir a atualização agora." };
-  return { ids };
+  const essenciais = [...pegar(vendas), ...pegar(sync)], demais = [...pegar(rapido), ...pegar(ciclo), ...pegar(crm), ...pegar(followups)];
+  if (!essenciais.length && !demais.length) return { erro: "Não foi possível pedir a atualização agora." };
+  return { essenciais, demais };
 }
 
 // Quantas das rotinas disparadas ja responderam (pulou = ja havia uma igual rodando, que termina em seguida)
