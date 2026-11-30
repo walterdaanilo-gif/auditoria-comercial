@@ -115,7 +115,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   const listaInscricoes = (id: string): Inscricao[] | undefined => insConversa ? [
     ...inscritosCrm.filter((r) => r.vendedorId === id).map((r) => ({ cliente: r.cliente || "—", dia: r.data, origem: "crm" as const, cortesia: !!r.cortesia })),
     ...insConversa.filter((a) => a.vendedor_id === id).map((a) => ({ cliente: a.cliente || "—", dia: a.dia, origem: "conversa" as const })),
-  ].sort((x, y) => y.dia.localeCompare(x.dia)).map(({ dia, ...r }) => ({ ...r, data: ddmm(dia) })) : undefined;
+  ].sort((x, y) => y.dia.localeCompare(x.dia)).map(({ dia, ...r }) => ({ ...r, data: ddmm(dia), em: dia })) : undefined;
   const somaDe = (id: string) => ({ respostas: linhas.filter((l) => l.vendedor_id === id).reduce((s, l) => s + n(l.respostas), 0), marcacoes: inscricoesDe(id) });
   const metaConvDia = n(cfg.meta_sdr_conversas ?? 25), metaMarcDia = n(cfg.meta_sdr_marcacoes ?? 6);
   const metaConv = metaConvDia * diasUteisMes, metaMarc = metaMarcDia * diasUteisMes;
@@ -132,14 +132,14 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     const porConversa = new Map<string, Etapa>();
     for (const e of etapas ?? []) if (e.vendedor_id === id && e.etapa.endsWith(fim) && (!porConversa.has(e.conversa_id) || e.em < porConversa.get(e.conversa_id)!.em)) porConversa.set(e.conversa_id, e);
     return [...porConversa.values()].sort((x, y) => y.em.localeCompare(x.em))
-      .map((e) => ({ cliente: e.crm_conversas?.contato_nome?.trim() || e.crm_conversas?.telefone || "—", data: quandoBR(e.em) }));
+      .map((e) => ({ cliente: e.crm_conversas?.contato_nome?.trim() || e.crm_conversas?.telefone || "—", data: quandoBR(e.em), em: e.em }));
   };
   // retrato com mais de 1 h = worker parado: melhor nao mostrar numero velho
   type Fup = { vendedor_id: string; qtd: number; mais_antigo_dias: number | null; dias_regra: number | null; calculado_em: string; leads?: { nome: string; desde: string | null; dias: number; sem_resposta: boolean }[] | null };
   const quandoBR = (iso: string | null) => (iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)).replace(",", "") : "—");
   const fups = new Map(((rFup.error ? [] : rFup.data ?? []) as Fup[]).filter((f) => Date.now() - Date.parse(f.calculado_em) < 3600_000).map((f) => [f.vendedor_id, f]));
   const followupsDe = (id: string) => { const f = fups.get(id); return f ? { qtd: n(f.qtd), maisAntigo: f.mais_antigo_dias, dias: n(f.dias_regra ?? cfg.followup_alerta_d ?? 6),
-    ...(Array.isArray(f.leads) ? { lista: f.leads.map((l) => ({ nome: l.nome, quando: quandoBR(l.desde), dias: n(l.dias), semResposta: !!l.sem_resposta })) } : {}) } : null; };
+    ...(Array.isArray(f.leads) ? { lista: f.leads.map((l) => ({ nome: l.nome, quando: quandoBR(l.desde), dias: n(l.dias), semResposta: !!l.sem_resposta, em: l.desde ?? "" })) } : {}) } : null; };
   const pessoa = (p: Perfil, tipo: "sdr" | "closer"): Pessoa => {
     const vs = vendas.filter((v) => v.vendedorId === p.id), t = somaDe(p.id);
     return {
@@ -180,7 +180,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   };
   // ja vem da mais antiga para a mais nova
   const itemSem = (c: Sem) => ({ cliente: c.contato_nome || c.contato || "Cliente sem nome", vendedor: nomeDe.get(c.vendedor_id) ?? null,
-    quando: quandoBR(c.ultima_msg_em), espera: espera(c.ultima_msg_em), texto: String(c.texto ?? "").replace(/s+/g, " ").trim().slice(0, 140) });
+    quando: quandoBR(c.ultima_msg_em), espera: espera(c.ultima_msg_em), texto: String(c.texto ?? "").replace(/\s+/g, " ").trim().slice(0, 140), em: c.ultima_msg_em });
   // modal do quadro do time: as 100 esperas mais longas (o numero do quadro e o total)
   const listaSem = (semLista ?? []).slice(0, 100).map(itemSem);
   const contraMeta = (v: number, metaDia: number): Kpi => {
@@ -267,7 +267,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
       porProduto: ORDEM_PRODUTOS.map((produto) => {
         // quantidade: vendas + cortesias do workshop (R$ 0, desde 24/11); valor: so o que soma no faturamento
         const l = noTime.filter((v) => (v.produto ?? "outro") === produto);
-        const lista = l.map((v) => ({ cliente: v.cliente || "Cliente sem nome", empresa: v.empresa, vendedor: v.vendedorId ? nomeDe.get(v.vendedorId) ?? null : null, data: ddmm(v.data), valor: v.valor ?? 0, ...(v.cortesia ? { cortesia: true } : {}) }))
+        const lista = l.map((v) => ({ cliente: v.cliente || "Cliente sem nome", empresa: v.empresa, vendedor: v.vendedorId ? nomeDe.get(v.vendedorId) ?? null : null, data: ddmm(v.data), em: String(v.data ?? ""), valor: v.valor ?? 0, ...(v.cortesia ? { cortesia: true } : {}) }))
           .sort((a, b) => b.valor - a.valor);
         return { produto, valor: l.reduce((t, v) => t + (v.valor ?? 0), 0), n: l.length, vendas: lista };
       }).filter((x) => x.n > 0).sort((a, b) => b.valor - a.valor) }, // do produto que mais vendeu para o que menos vendeu

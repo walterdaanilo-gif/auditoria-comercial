@@ -13,20 +13,20 @@ export type Pessoa = {
   // so closer: cartoes que entraram em "Diagnostico realizado" (funil Vendas 2 do CRM) no periodo, contra
   // meta_closer_reunioes x dias uteis. null = sem fonte ou sem meta
   // so closer: cartoes que entraram em "Reuniao de diagnostico" (diagnostico agendado) no periodo; meta = a das reunioes realizadas
-  agendadas?: { v: number; meta: number | null; lista?: { cliente: string; data: string }[] } | null;
-  reunioes?: { v: number; meta: number; lista?: { cliente: string; data: string }[] } | null; // lista: os cartoes (DD/MM HH:MM da entrada)
+  agendadas?: { v: number; meta: number | null; lista?: { cliente: string; data: string; em?: string }[] } | null;
+  reunioes?: { v: number; meta: number; lista?: { cliente: string; data: string; em?: string }[] } | null; // lista: os cartoes (DD/MM HH:MM da entrada)
   // so closer: clientes potenciais sem mensagem do time ha "dias" dias ou mais (retrato do worker, agora; nao segue o periodo)
   // lista: quem sao (clicar no quadro na TV abre), do mais parado para o menos; quando = ultima mensagem (DD/MM HH:MM)
   // SDR e closer: leads dele sem retorno (o lead escreveu e ficou mais de 15 min sem resposta); lista = as 100 esperas mais longas
   semRetorno?: { qtd: number; lista: LeadSemRetorno[] } | null;
-  followups?: { qtd: number; maisAntigo: number | null; dias: number; lista?: { nome: string; quando: string; dias: number; semResposta: boolean }[] } | null;
+  followups?: { qtd: number; maisAntigo: number | null; dias: number; lista?: { nome: string; quando: string; dias: number; semResposta: boolean; em?: string }[] } | null;
 };
 
 // Uma inscricao no workshop: cliente, dia (DD/MM) e de onde veio (conversa = IA ate 24/11; crm = etapa "Inscrito no workshop" desde 25/11)
-export type Inscricao = { cliente: string; data: string; origem: "conversa" | "crm"; cortesia?: boolean };
+export type Inscricao = { cliente: string; data: string; origem: "conversa" | "crm"; cortesia?: boolean; em?: string };
 
 // Uma venda na lista do produto: cliente (e empresa), quem vendeu, dia (DD/MM) e valor
-export type VendaProduto = { cliente: string; empresa: string; vendedor: string | null; data: string; valor: number; cortesia?: boolean };
+export type VendaProduto = { cliente: string; empresa: string; vendedor: string | null; data: string; valor: number; cortesia?: boolean; em?: string };
 
 // Tela fixa da TV (Visao geral). O que o Cabueta nao mede nao entra aqui.
 export type VisaoGeralDados = {
@@ -50,7 +50,7 @@ export type Kpi = { valor: string | null; sub: string; tom: Tom; selo?: string; 
 // Uma etapa do funil da Conversao total: n = cartoes/pessoas no periodo (null = sem dado ainda); obs = de onde vem
 export type EtapaFunil = { etapa: string; n: number | null; obs: string };
 // Leads sem retorno: quem e (clicar no quadro abre a lista)
-export type LeadSemRetorno = { cliente: string; vendedor: string | null; quando: string; espera: string; texto: string };
+export type LeadSemRetorno = { cliente: string; vendedor: string | null; quando: string; espera: string; texto: string; em?: string };
 
 // ---------- formatos ----------
 // Valor completo, com centavos: R$ 34.817,80

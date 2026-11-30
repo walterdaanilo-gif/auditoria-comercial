@@ -196,6 +196,23 @@ function Grafico({ d }: { d: VisaoGeralDados }) {
   );
 }
 
+// Ordem das listas dos modais: mais recente primeiro ou mais antigo primeiro (pela data/hora de cada linha, campo "em");
+// a lista de vendas tem tambem "maior valor" (a ordem que vem do servidor)
+type Ordem = "rec" | "ant" | "valor";
+function ordenar<T extends { em?: string }>(l: T[], o: Ordem): T[] {
+  if (o === "valor") return l;
+  const s = [...l].sort((a, b) => (a.em ?? "").localeCompare(b.em ?? ""));
+  return o === "ant" ? s : s.reverse();
+}
+const ROTULO_ORDEM: Record<Ordem, string> = { rec: "Mais recentes", ant: "Mais antigos", valor: "Maior valor" };
+function SeletorOrdem({ o, trocar, opcoes = ["rec", "ant"] }: { o: Ordem; trocar: (o: Ordem) => void; opcoes?: Ordem[] }) {
+  return (
+    <div className="row" role="group" aria-label="Ordem da lista" style={{ gap: 6 }}>
+      <span className="lb nw" style={{ fontSize: 13, color: C.mute }}>Ordem</span>
+      {opcoes.map((v) => <button key={v} type="button" aria-pressed={o === v} onClick={() => trocar(v)} className={`bt nw${o === v ? " bt-forte" : ""}`} style={{ fontSize: 15, padding: "6px 12px" }}>{ROTULO_ORDEM[v]}</button>)}
+    </div>
+  );
+}
 const NOME_PRODUTO: Record<string, string> = { plataforma: "Plataforma", imersao: "Imersão", incompany: "In-Company", workshop: "Workshop", outro: "Outro" };
 // Lista das vendas de um produto, por cima da tela (fecha no X, clicando fora ou com Esc)
 type ProdutoFat = NonNullable<VisaoGeralDados["fat"]["porProduto"]>[number];
@@ -206,7 +223,8 @@ function VendasDoProduto({ p, fechar }: { p: ProdutoFat; fechar: () => void }) {
     document.addEventListener("keydown", f);
     return () => document.removeEventListener("keydown", f);
   }, [fechar]);
-  const nome = NOME_PRODUTO[p.produto] ?? p.produto, vendas = p.vendas ?? [];
+  const [ordem, setOrdem] = useState<Ordem>("valor");
+  const nome = NOME_PRODUTO[p.produto] ?? p.produto, vendas = ordenar(p.vendas ?? [], ordem);
   return (
     // position fixed dentro da tela escalada: cobre a tela 1920x1080 inteira e escala junto
     <div onClick={fechar} style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--vg-veu)", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -219,6 +237,7 @@ function VendasDoProduto({ p, fechar }: { p: ProdutoFat; fechar: () => void }) {
             <span className="mu nw">{p.produto === "workshop" ? `${p.n} inscrito${p.n === 1 ? "" : "s"}${vendas.some((v) => v.cortesia) ? ` (${vendas.filter((v) => v.cortesia).length} cortesia${vendas.filter((v) => v.cortesia).length === 1 ? "" : "s"})` : ""}` : `${p.n} venda${p.n === 1 ? "" : "s"}`} no período</span>
           </div>
           <div style={{ flex: 1 }} />
+          <SeletorOrdem o={ordem} trocar={setOrdem} opcoes={["valor", "rec", "ant"]} />
           <button type="button" className="bt" onClick={fechar} aria-label="Fechar" autoFocus>✕ Fechar</button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: GRADE, gap: "0 18px", padding: "0 16px", fontSize: 15, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", color: C.mute }}>
@@ -412,7 +431,8 @@ function ListaFollowups({ f, nome, fechar }: { f: Fups; nome: string; fechar: ()
     document.addEventListener("keydown", k);
     return () => document.removeEventListener("keydown", k);
   }, [fechar]);
-  const lista = f.lista ?? [];
+  const [ordem, setOrdem] = useState<Ordem>("ant");
+  const lista = ordenar(f.lista ?? [], ordem);
   return (
     // position fixed dentro da tela escalada: cobre a tela 1920x1080 inteira e escala junto
     <div onClick={fechar} style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--vg-veu)", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -425,6 +445,7 @@ function ListaFollowups({ f, nome, fechar }: { f: Fups; nome: string; fechar: ()
             <span className="mu nw">clientes há {f.dias} dias ou mais sem mensagem do time</span>
           </div>
           <div style={{ flex: 1 }} />
+          <SeletorOrdem o={ordem} trocar={setOrdem} />
           <button type="button" className="bt" onClick={fechar} aria-label="Fechar" autoFocus>✕ Fechar</button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: GRADE_FUP, gap: "0 18px", padding: "0 16px", fontSize: 15, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", color: C.mute }}>
@@ -485,7 +506,7 @@ function QuadroFollowups({ f, nome, compacto = false, estreito = false }: { f: F
   );
 }
 // Quadro de meta do cartao (inscricoes do SDR, reunioes do closer) que abre a lista de quem entrou na conta (mesmo padrao dos outros modais)
-type LinhaLista = { cliente: string; data: string; detalhe?: string };
+type LinhaLista = { cliente: string; data: string; detalhe?: string; em?: string };
 type ModalMeta = { titulo: string; sub: string; colDetalhe?: string; linhas: LinhaLista[] };
 function ListaMeta({ v, meta, modal, fechar }: { v: number; meta: number | null; modal: ModalMeta; fechar: () => void }) {
   useEffect(() => {
@@ -493,6 +514,8 @@ function ListaMeta({ v, meta, modal, fechar }: { v: number; meta: number | null;
     document.addEventListener("keydown", f);
     return () => document.removeEventListener("keydown", f);
   }, [fechar]);
+  const [ordem, setOrdem] = useState<Ordem>("rec");
+  const linhas = ordenar(modal.linhas, ordem);
   const grade = modal.colDetalhe ? "minmax(0,1fr) 170px 260px" : "minmax(0,1fr) 200px";
   return (
     // position fixed dentro da tela escalada: cobre a tela 1920x1080 inteira e escala junto
@@ -506,13 +529,14 @@ function ListaMeta({ v, meta, modal, fechar }: { v: number; meta: number | null;
             <span className="mu nw">{modal.sub}</span>
           </div>
           <div style={{ flex: 1 }} />
+          <SeletorOrdem o={ordem} trocar={setOrdem} />
           <button type="button" className="bt" onClick={fechar} aria-label="Fechar" autoFocus>✕ Fechar</button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: grade, gap: "0 18px", padding: "0 16px", fontSize: 15, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", color: C.mute }}>
           <span>Cliente</span><span>Dia</span>{modal.colDetalhe && <span>{modal.colDetalhe}</span>}
         </div>
         <div style={{ overflowY: "auto", display: "flex", flexDirection: "column", gap: 8, minHeight: 0 }}>
-          {modal.linhas.map((l, i) => (
+          {linhas.map((l, i) => (
             <div key={i} style={{ display: "grid", gridTemplateColumns: grade, gap: "0 18px", alignItems: "center", background: "var(--vg-dentro)", borderRadius: 12, padding: "12px 16px" }}>
               <span className="nw" style={{ fontSize: 22, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis" }}>{l.cliente}</span>
               <span className="nw" style={{ fontSize: 20, fontVariantNumeric: "tabular-nums" }}>{l.data}</span>
@@ -570,11 +594,11 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
       {p.conversas && temItem(q, "conversas") && <MetaBarra rotulo="Conversas trocadas" v={p.conversas.v} meta={p.conversas.meta} ritmoPct={ritmoPct} compacto={compacto} />}
       {p.marcacoes && temItem(q, "marcacoes") && <QuadroMeta rotulo="Inscrições no workshop" v={p.marcacoes.v} meta={p.marcacoes.meta} ritmoPct={ritmoPct} compacto={compacto}
         modal={p.marcacoes.lista ? { titulo: `Inscrições no workshop · ${p.nome}`, sub: "no período · até 24/11 pela conversa (IA) · desde 25/11 pela etapa “Inscrito no workshop” do CRM", colDetalhe: "De onde veio",
-          linhas: p.marcacoes.lista.map((l) => ({ cliente: l.cliente, data: l.data, detalhe: l.origem === "crm" ? `CRM${l.cortesia ? " · cortesia" : ""}` : "Conversa" })) } : null} />}
+          linhas: p.marcacoes.lista.map((l) => ({ cliente: l.cliente, data: l.data, detalhe: l.origem === "crm" ? `CRM${l.cortesia ? " · cortesia" : ""}` : "Conversa", em: l.em })) } : null} />}
       {p.tipo === "closer" && p.agendadas && temItem(q, "agendadas") && <QuadroMeta rotulo="Reuniões agendadas" v={p.agendadas.v} meta={p.agendadas.meta} ritmoPct={ritmoPct} compacto={compacto}
         modal={p.agendadas.lista ? { titulo: `Reuniões agendadas · ${p.nome}`, sub: "cartões que entraram na etapa “Reunião de diagnóstico” (diagnóstico agendado) do CRM no período", linhas: p.agendadas.lista } : null} />}
       {reun && <QuadroMeta rotulo="Reuniões realizadas" v={p.reunioes!.v} meta={p.reunioes!.meta} ritmoPct={ritmoPct} compacto={compacto}
-        modal={p.reunioes!.lista ? { titulo: `Reuniões realizadas · ${p.nome}`, sub: "cartões que entraram na etapa “Diagnóstico realizado” do CRM no período (mais recente primeiro)", linhas: p.reunioes!.lista } : null} />}
+        modal={p.reunioes!.lista ? { titulo: `Reuniões realizadas · ${p.nome}`, sub: "cartões que entraram na etapa “Diagnóstico realizado” do CRM no período", linhas: p.reunioes!.lista } : null} />}
       {/* lado a lado so com cartao largo (ate 3 pessoas); com 4+ nao cabe e fica um embaixo do outro
           SDR e closer: follow-ups | leads sem retorno (a conversao do workshop do closer fica no canto, ao lado do nome) */}
       <LadoALado largo={largo}
@@ -614,7 +638,8 @@ function ListaSemRetorno({ titulo, k, fechar }: { titulo: string; k: Kpi; fechar
     document.addEventListener("keydown", f);
     return () => document.removeEventListener("keydown", f);
   }, [fechar]);
-  const lista: LeadSemRetorno[] = k.lista ?? [];
+  const [ordem, setOrdem] = useState<Ordem>("ant");
+  const lista: LeadSemRetorno[] = ordenar(k.lista ?? [], ordem);
   return (
     // position fixed dentro da tela escalada: cobre a tela 1920x1080 inteira e escala junto
     <div onClick={fechar} style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--vg-veu)", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -624,9 +649,10 @@ function ListaSemRetorno({ titulo, k, fechar }: { titulo: string; k: Kpi; fechar
           <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
             <span className="lb nw">{titulo}</span>
             <span className="vl nw" style={{ fontSize: 52, color: lista.length ? TOM.bad.c : TOM.ok.c }}>{k.valor ?? "—"}</span>
-            <span className="mu nw">o lead escreveu e ficou mais de 15 min sem resposta, no período (da espera mais longa para a mais curta)</span>
+            <span className="mu nw">o lead escreveu e ficou mais de 15 min sem resposta, no período</span>
           </div>
           <div style={{ flex: 1 }} />
+          <SeletorOrdem o={ordem} trocar={setOrdem} />
           <button type="button" className="bt" onClick={fechar} aria-label="Fechar" autoFocus>✕ Fechar</button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: GRADE_SEM, gap: "0 18px", padding: "0 16px", fontSize: 15, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", color: C.mute }}>
