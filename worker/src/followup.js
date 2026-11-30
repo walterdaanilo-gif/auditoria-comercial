@@ -12,6 +12,9 @@ const digitos = t => String(t || "").replace(/\D/g, "");
 const MAX_LISTA = 25;
 // notas internas do CRM contam como contato do time nos follow-ups a partir deste dia (pedido da gestao, 24/11/2026)
 export const NOTAS_DESDE = "2026-11-24T00:00:00-03:00";
+// notas internas escritas pelo usuario do CRM do Marcio (gestao: revisao de carteira, troca de responsavel, testes) NAO contam
+// como contato com o cliente (pedido da gestao, 30/11/2026). Id do usuario no CRM Q5 (autor_crm_id das notas).
+export const NOTAS_AUTORES_FORA = new Set(["961cc3ad-046f-4fab-8a16-0d09c0959b75"]);
 export const encerradoNoCrm = status => /_(perdido|ganho)$/.test(String(status || ""));
 
 // Clientes potenciais sem follow-up: a ultima mensagem DO VENDEDOR (WhatsApp ou historico do CRM) tem N dias ou mais
@@ -50,7 +53,7 @@ export async function leadsParados(db, R, { agora = Date.now() } = {}) {
   // o vendedor registrou que tratou o cliente (ex.: falou por ligacao). Nas outras contas a nota continua fora.
   // Vale qualquer nota interna (de qualquer pessoa), mas so as de 24/11 em diante: as notas automaticas da limpeza do funil
   // de 23/11 ficam de fora.
-  for (const m of await db.selectAll("crm_mensagens", { select: "conversa_id,enviada_em", filters: { nota_interna: "is.true", apagada_em: "is.null", enviada_em: `gte.${NOTAS_DESDE}` } }))
+  for (const m of (await db.selectAll("crm_mensagens", { select: "conversa_id,enviada_em,autor_crm_id", filters: { nota_interna: "is.true", apagada_em: "is.null", enviada_em: `gte.${NOTAS_DESDE}` } })).filter(m => !NOTAS_AUTORES_FORA.has(m.autor_crm_id)))
     viu(cardCrm.get(m.conversa_id)?.fone, m.enviada_em);
   // ligacao ATENDIDA (feita ou recebida pelo time, registrada no Cabueta) tambem conta como contato (pedido da gestao, 25/11/2026).
   // Ligacao nao atendida nao conta: foi so tentativa.

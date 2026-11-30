@@ -33,9 +33,16 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   const diaUtil = diasUteis(ini, hoje), diasUteisMes = mensal ? diasUteis(ini, fim) : diaUtil;
   const ritmoPct = (Math.max(diaUtil, 1) / diasUteisMes) * 100;
   const db = createAdminClient();
+  // consulta pesada que as vezes estoura o tempo do banco (ex.: durante a sincronizacao do CRM): tenta ate 3 vezes antes de
+  // desistir. Sem isso a TV mostrava 0 conversas e sumia com os leads sem retorno (30/11/2026)
+  const comRetentativa = async <T extends { error: unknown }>(f: () => PromiseLike<T>): Promise<T> => {
+    let r = await f();
+    for (let i = 0; i < 2 && r.error; i++) { await new Promise((ok) => setTimeout(ok, 800)); r = await f(); }
+    return r;
+  };
 
   const [rRes, rPerf, rInst, rCfg, resultados, rTem, rSem, rEtapas, rFup, rPres, rIns, rFunil, rEnt, rInterno] = await Promise.all([
-    db.rpc("resumo_sdr2", { p_from: ini, p_to: hoje }),
+    comRetentativa(() => db.rpc("resumo_sdr2", { p_from: ini, p_to: hoje })),
     db.from("profiles").select("id,nome,funcao,ativo,foto_url").order("nome"),
     db.from("instancias_whatsapp").select("vendedor_id").eq("org_id", org),
     db.from("audit_settings").select("*").eq("org_id", org).maybeSingle(),
@@ -44,7 +51,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     // mesma conta do painel de atendimento: tempos de resposta das conversas auditadas
     db.from("auditorias").select("vendedor_id,primeira_resposta_seg,tempo_medio_resposta_seg,respostas_sdr,conversas!inner(data,canal)").eq("org_id", org).neq("conversas.canal", "importada").gte("conversas.data", ini).lte("conversas.data", hoje).limit(5000),
     // so desta empresa (conversas_sem_retorno_org, supabase/sem_retorno_org.sql): a conta antiga cortava em 100 de todas as empresas
-    db.rpc("conversas_sem_retorno_org", { p_org: org, p_from: ini, p_to: hoje, p_min: 15 }),
+    comRetentativa(() => db.rpc("conversas_sem_retorno_org", { p_org: org, p_from: ini, p_to: hoje, p_min: 15 })),
     // closer: cartoes que ENTRARAM em "Diagnostico realizado" (reuniao feita) no funil do CRM (tabela crm_etapas)
     db.from("crm_etapas").select("conversa_id,vendedor_id,etapa,em,crm_conversas(contato_nome,telefone)").eq("org_id", org).or("etapa.like.%diagnostico_realizado,etapa.like.%reuniao_de_diagnostico")
       .gte("em", `${ini}T00:00:00-03:00`).lte("em", `${hoje}T23:59:59.999-03:00`).limit(5000),

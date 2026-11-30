@@ -19,7 +19,7 @@ export default function PeriodoSeletor({ p, de, ate, detalhe }: { p: string; de:
   const trocarData = (a: string, b: string) => { setD1(a); setD2(b); if (a && b) ir({ de: a <= b ? a : b, ate: a <= b ? b : a }); };
 
   return (
-    <div className="row cd" style={{ borderRadius: 999, padding: "10px 24px", gap: 14, flexShrink: 0 }}>
+    <div className="row cd" style={{ borderRadius: 999, padding: "8px 18px", gap: 10, flexShrink: 0 }}>
       <label htmlFor="vg-periodo" className="lb nw" style={{ fontSize: 15 }}>Período</label>
       <select id="vg-periodo" value={preset} onChange={(e) => trocarPreset(e.target.value)} aria-label="Período mostrado na TV"
         style={{ cursor: "pointer", fontWeight: 700, fontSize: 21, borderRadius: 8, padding: "2px 4px" }}>

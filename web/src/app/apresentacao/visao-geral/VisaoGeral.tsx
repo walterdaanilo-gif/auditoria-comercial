@@ -29,7 +29,7 @@ const CSS = `
 .vg .row{display:flex;align-items:center;gap:12px;min-width:0}
 .vg .st{font-weight:700;font-size:16px;border-radius:999px;padding:5px 14px;white-space:nowrap}
 .vg .nw{white-space:nowrap}
-.vg .bt{font-family:inherit;font-weight:700;font-size:16px;border-radius:999px;padding:8px 15px;cursor:pointer;text-decoration:none;border:1px solid ${C.linha};background:var(--vg-quadro);color:${C.texto}}
+.vg .bt{font-family:inherit;font-weight:700;font-size:16px;border-radius:999px;padding:8px 15px;cursor:pointer;text-decoration:none;flex-shrink:0;border:1px solid ${C.linha};background:var(--vg-quadro);color:${C.texto}}
 .vg .bt:hover{border-color:${C.label}}
 .vg .bt:focus-visible,.vg .pr:focus-visible{outline:2px solid ${C.label};outline-offset:2px}
 .vg .bt-forte{background:var(--vg-forte-bg);border-color:var(--vg-forte-borda);color:var(--vg-forte-texto)}
@@ -64,10 +64,12 @@ function BotaoTelaCheia() {
 // ---------------- cabecalho ----------------
 function Cabecalho({ d, tema, trocarTema }: { d: VisaoGeralDados; tema: Tema; trocarTema: () => void }) {
   return (
-    <div className="row" style={{ gap: 12, minHeight: 52, flexWrap: "wrap", justifyContent: "flex-end" }}>
-      <Link href="/" title="Voltar ao painel" style={{ display: "flex", background: "#0f3b38", borderRadius: 14, padding: "8px 18px" }}><img src="/weevo-logo.png" alt="Weevo" style={{ height: 30, width: "auto" }} /></Link>
-      <span className="lb nw" style={{ color: C.mute }}>Cabueta do Elon Musk</span>
-      <span className="mu nw">Atualizado às {d.atualizadoEm}</span>
+    // uma linha so, altura fixa (a tela e 1920x1080: cabecalho mais alto esprime os cartoes). Sem espaco, o nome e o
+    // "Atualizado as" encolhem com reticencias; o seletor de periodo e os botoes ficam inteiros
+    <div className="row" style={{ gap: 12, height: 52, flexShrink: 0 }}>
+      <Link href="/" title="Voltar ao painel" style={{ display: "flex", background: "#0f3b38", borderRadius: 14, padding: "8px 18px", flexShrink: 0 }}><img src="/weevo-logo.png" alt="Weevo" style={{ height: 30, width: "auto" }} /></Link>
+      <span className="lb nw" style={{ color: C.mute, overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>Cabueta do Elon Musk</span>
+      <span className="mu nw" style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>Atualizado às {d.atualizadoEm}</span>
       <div style={{ flex: 1 }} />
       <Link href="/" className="bt nw" title="Voltar para a tela inicial do Cabueta">← Tela inicial</Link>
       {!d.demo && <BotaoAtualizarCrm />}
