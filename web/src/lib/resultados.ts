@@ -200,7 +200,7 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
     return ets.every((x) => x === "renovacao") ? "contada na etapa Renovação" : null;
   };
   // o cruzamento continua com todos os negocios (como antes de 24/11): so tira da conversa o que o CRM ja tem
-  cruzar(linhas as (Resultado & { fone?: string })[], todasCrm.filter((v) => !v.repetidaDe));
+  cruzar(linhas as (Resultado & { fone?: string })[], todasCrm.filter((v) => !v.repetidaDe), (c) => !foraDasEtapas(c as CrmCruzado & { chat_id?: string | null }));
   // so o periodo pedido (o resto foi buscado so para o cruzamento); o negocio que so repete produtos aparece riscado, sem somar
   for (const v of todasCrm.filter((x) => x.dia >= de && x.dia <= ate) as (CrmCruzado & { chat_id?: string | null })[]) {
     const fora = foraDasEtapas(v);
@@ -456,7 +456,9 @@ const nomeChave = (n: string) => { const p = n.normalize("NFD").replace(/[\u0300
 // produto da conversa (a IA so separa imersao e workshop) compativel com o do CRM
 const compativel = (ia: string | null, crm: string) => (ia === "workshop" ? crm === "workshop" : crm !== "workshop");
 
-export function cruzar(linhas: (Resultado & { fone?: string })[], crm: CrmCruzado[]) {
+// contam: quais negocios do CRM realmente somam (desde 24/11 so os que entraram numa etapa de venda). Venda lancada a mao so e
+// "ja lancada no CRM" se o negocio do CRM soma: negocio aberto ou fora das etapas nao pode engolir a venda lancada a mao.
+export function cruzar(linhas: (Resultado & { fone?: string })[], crm: CrmCruzado[], contam: (c: CrmCruzado) => boolean = () => true) {
   const crmLigado = crm.length > 0;
   // 1) IA x CRM: mesmo numero, qualquer produto, ate JANELA_CRM dias (o CRM manda)
   for (const r of linhas.filter((x) => x.origem === "ia")) {
@@ -477,7 +479,7 @@ export function cruzar(linhas: (Resultado & { fone?: string })[], crm: CrmCruzad
   // 3) manual x CRM: mesmo nome de cliente e produto
   for (const r of linhas.filter((x) => x.origem === "manual" && x.cliente)) {
     const k = nomeChave(r.cliente);
-    if (k && crm.some((c) => c.cliente && nomeChave(c.cliente) === k && (!r.produto || r.produto === c.tipo) && distDias(c.dia, r.data) <= JANELA)) r.duplicada = "já lançada no CRM";
+    if (k && crm.some((c) => contam(c) && c.cliente && nomeChave(c.cliente) === k && (!r.produto || r.produto === c.tipo) && distDias(c.dia, r.data) <= JANELA)) r.duplicada = "já lançada no CRM";
   }
   // 3b) venda lancada a mao que a IA tambem viu na conversa (mesmo nome e produto): vale a manual
   for (const m of linhas.filter((x) => x.origem === "manual" && !x.duplicada && x.cliente)) {
