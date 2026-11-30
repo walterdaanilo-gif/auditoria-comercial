@@ -64,7 +64,7 @@ function BotaoTelaCheia() {
 // ---------------- cabecalho ----------------
 function Cabecalho({ d, tema, trocarTema }: { d: VisaoGeralDados; tema: Tema; trocarTema: () => void }) {
   return (
-    <div className="row" style={{ gap: 12, height: 52 }}>
+    <div className="row" style={{ gap: 12, minHeight: 52, flexWrap: "wrap", justifyContent: "flex-end" }}>
       <Link href="/" title="Voltar ao painel" style={{ display: "flex", background: "#0f3b38", borderRadius: 14, padding: "8px 18px" }}><img src="/weevo-logo.png" alt="Weevo" style={{ height: 30, width: "auto" }} /></Link>
       <span className="lb nw" style={{ color: C.mute }}>Cabueta do Elon Musk</span>
       <span className="mu nw">Atualizado às {d.atualizadoEm}</span>
