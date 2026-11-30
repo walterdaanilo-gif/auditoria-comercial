@@ -26,13 +26,14 @@ export default function PeriodoSeletor({ p, de, ate, detalhe }: { p: string; de:
         {PRESETS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
       </select>
       {preset === "livre" && (
-        <span className="row" style={{ gap: 8 }}>
-          <input type="date" aria-label="Data inicial" value={d1} max={d2 || undefined} onChange={(e) => trocarData(e.target.value, d2)} style={{ fontSize: 18, fontVariantNumeric: "tabular-nums" }} />
+        <span className="row" style={{ gap: 8, flexShrink: 0 }}>
+          <input type="date" aria-label="Data inicial" value={d1} max={d2 || undefined} onChange={(e) => trocarData(e.target.value, d2)} style={{ fontSize: 18, fontVariantNumeric: "tabular-nums", flexShrink: 0, minWidth: "8.6em" }} />
           <span className="mu">a</span>
-          <input type="date" aria-label="Data final" value={d2} min={d1 || undefined} onChange={(e) => trocarData(d1, e.target.value)} style={{ fontSize: 18, fontVariantNumeric: "tabular-nums" }} />
+          <input type="date" aria-label="Data final" value={d2} min={d1 || undefined} onChange={(e) => trocarData(d1, e.target.value)} style={{ fontSize: 18, fontVariantNumeric: "tabular-nums", flexShrink: 0, minWidth: "8.6em" }} />
         </span>
       )}
-      <span className="mu nw">{detalhe}</span>
+      {/* nas datas livres o intervalo ja aparece nos campos: mostra so os dias uteis (antes repetia e sobrepunha as datas) */}
+      <span className="mu nw" style={{ flexShrink: 0 }}>{preset === "livre" ? detalhe.split(" · ").slice(1).join(" · ") : detalhe}</span>
     </div>
   );
 }

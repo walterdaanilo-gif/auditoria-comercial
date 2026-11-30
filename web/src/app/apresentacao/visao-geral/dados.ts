@@ -167,7 +167,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   const sdrLinhas = linhas.filter((l) => sdrIds.has(l.vendedor_id));
   const conversasTime = sdrLinhas.reduce((s, l) => s + n(l.respostas), 0), marcacoesTime = sdrs.reduce((s, p) => s + inscricoesDe(p.id), 0);
   type Sem = { vendedor_id: string; contato: string; contato_nome: string | null; ultima_msg_em: string; texto: string | null };
-  const fim8 = (t: unknown) => String(t ?? "").replace(/D/g, "").slice(-8);
+  const fim8 = (t: unknown) => String(t ?? "").replace(/\D/g, "").slice(-8);
   const interno = new Set(((rInterno.data ?? []) as { telefone: string | null }[]).map((c) => fim8(c.telefone)).filter((t) => t.length === 8));
   const semLista = rSem.error ? null : ((rSem.data ?? []) as Sem[]).filter((c) => ids.has(c.vendedor_id) && !interno.has(fim8(c.contato)));
   const semRetorno = semLista ? semLista.length : null;
