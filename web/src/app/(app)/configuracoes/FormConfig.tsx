@@ -50,11 +50,12 @@ function Linha({ titulo, sub, children }: { titulo: string; sub?: string; childr
   );
 }
 
-function Numero({ valor, onChange, min = 0, max = 1000, sufixo, largura = "w-24", vazio }: { valor: number | null; onChange: (v: number | null) => void; min?: number; max?: number; sufixo?: string; largura?: string; vazio?: boolean }) {
+// centavos: aceita ate 2 casas decimais (meta de faturamento); sem isso, so numero inteiro
+function Numero({ valor, onChange, min = 0, max = 1000, sufixo, largura = "w-24", vazio, centavos }: { valor: number | null; onChange: (v: number | null) => void; min?: number; max?: number; sufixo?: string; largura?: string; vazio?: boolean; centavos?: boolean }) {
   return (
     <span className="flex items-center gap-2">
-      <input type="number" inputMode="numeric" min={min} max={max} value={valor ?? ""} placeholder={vazio ? "sem meta" : undefined}
-        onChange={(e) => onChange(e.target.value === "" ? (vazio ? null : min) : Math.round(Number(e.target.value)))}
+      <input type="number" inputMode={centavos ? "decimal" : "numeric"} step={centavos ? 0.01 : 1} min={min} max={max} value={valor ?? ""} placeholder={vazio ? "sem meta" : undefined}
+        onChange={(e) => onChange(e.target.value === "" ? (vazio ? null : min) : centavos ? Math.round(Number(e.target.value) * 100) / 100 : Math.round(Number(e.target.value)))}
         className={`input !py-1.5 text-right tabular-nums ${largura}`} />
       {sufixo && <span className="whitespace-nowrap text-sm text-mute">{sufixo}</span>}
     </span>
@@ -198,7 +199,7 @@ function EditorQuadros({ s, set }: { s: Settings; set: (p: Partial<Settings>) =>
   const pequenos = lista.filter((q) => !CATALOGO[q.id].grande).length, cheio = pequenos >= MAX_PEQUENOS;
   const metas = (id: QuadroId): ReactNode => {
     const dia = "por dia útil, por SDR";
-    if (id === "faturamento") return <Linha titulo="Meta do mês" sub="Sem meta, a TV mostra só o faturamento e a projeção"><Numero vazio max={100000000} largura="w-36" valor={s.meta_fat_mes ?? null} onChange={(v) => set({ meta_fat_mes: v })} sufixo="R$" /></Linha>;
+    if (id === "faturamento") return <Linha titulo="Meta do mês" sub="Sem meta, a TV mostra só o faturamento e a projeção"><Numero vazio centavos max={100000000} largura="w-40" valor={s.meta_fat_mes ?? null} onChange={(v) => set({ meta_fat_mes: v })} sufixo="R$" /></Linha>;
     if (id === "pessoas") return <>
       <Linha titulo="Meta de conversas trocadas" sub="Vale também em Equipe e metas"><Numero valor={s.meta_sdr_conversas} onChange={(v) => set({ meta_sdr_conversas: v ?? 0 })} sufixo={dia} largura="w-24" /></Linha>
       <Linha titulo="Meta de marcações" sub="Vale também em Equipe e metas"><Numero valor={s.meta_sdr_marcacoes} onChange={(v) => set({ meta_sdr_marcacoes: v ?? 0 })} sufixo={dia} largura="w-24" /></Linha></>;

@@ -162,7 +162,9 @@ export function validar(e: Estado): string[] {
   for (const t of [...e.alertas, ...e.ignorados]) if (!normalizarTelefone(t)) erros.push(`Telefone inválido: ${t}`);
   if (!inteiro(s.meta_sdr_conversas, 0, 1000) || !inteiro(s.meta_sdr_marcacoes, 0, 1000)) erros.push("Metas do SDR: use números de 0 a 1000.");
   for (const m of [s.meta_closer_reunioes, s.meta_closer_vendas]) if (m !== null && !inteiro(m, 0, 1000)) erros.push("Metas do closer: use números de 0 a 1000.");
-  if (s.meta_fat_mes != null && !inteiro(s.meta_fat_mes, 0, 100000000)) erros.push("Meta de faturamento: use um valor em reais de 0 a 100.000.000.");
+  // meta de faturamento aceita centavos (ate 2 casas; a coluna e numeric(12,2))
+  const fat = s.meta_fat_mes == null ? null : Number(s.meta_fat_mes);
+  if (fat !== null && !(Number.isFinite(fat) && fat >= 0 && fat <= 100000000 && Math.abs(fat * 100 - Math.round(fat * 100)) < 1e-6)) erros.push("Meta de faturamento: use um valor em reais de 0 a 100.000.000, com até 2 casas decimais.");
   erros.push(...validarQuadros(s.tv_quadros));
   // gestao (lidera o time) e uma funcao valida: a mesma lista de Usuarios (admin/usuarios/actions.ts)
   for (const v of e.vendedores) if (!["sdr", "closer", "gestao"].includes(v.funcao)) erros.push(`Função inválida para ${v.nome}.`);
