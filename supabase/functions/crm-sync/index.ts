@@ -3,6 +3,9 @@
 // De quem e a conversa:
 //  - empresa com vendedores ligados a um usuario do CRM (profiles.crm_user_id): pelo atendente responsavel da conversa;
 //  - senao (Weevo): pelo numero de WhatsApp da conversa (instancia do vendedor com conversas no CRM).
+// Weevo (01/12/2026): continua pelo numero, mas cartao em numero SEM dono (ex.: Comercial inbound) vai para o RESPONSAVEL do
+// cartao (profiles.crm_user_id) e, sem responsavel vendedor, para o campo SDR 2 (ou SDR) do negocio (pelo nome do vendedor).
+// Desses cartoes so a conversa e a etapa entram (inscricao e venda); as mensagens ficam de fora (nao viram conversa do vendedor).
 // Empresa nova (nao a Weevo) so traz os ultimos 30 dias. Roda em lotes: cada chamada trabalha ate ~110s e retoma depois.
 // Entrada de leads (26/11/2026): cartao de QUALQUER numero (inclusive sem vendedor, ex.: Comercial inbound) visto numa etapa
 // de entrada (Lead novo, Lead trafego, Formulario abandonado) vai para crm_entradas (supabase/crm_entradas.sql).
@@ -12,6 +15,9 @@ const API = "https://api.grupoquatro5.com/public/v1";
 const ORCAMENTO_MS = 110_000;
 const JANELA_DIAS = 30;
 const ENTRADA = /lead_novo$|trafego|formulario/;
+// empresas que seguem pelo numero mesmo com vendedores ligados a um usuario do CRM (o responsavel so vale em numero sem dono)
+const PELO_NUMERO = new Set(["weevo"]);
+const semAcento = (t: unknown) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
   auth: { persistSession: false },
@@ -116,17 +122,29 @@ async function sincronizarEmpresa(org: { id: string; slug: string; crm_segredo: 
   // vendedores da empresa com conversas no CRM e o numero (instancia) de cada um
   const { data: insts } = await sb
     .from("instancias_whatsapp")
-    .select("id, numero, vendedor_id, profiles!inner(fonte_conversas, ativo, crm_user_id, org_id)")
+    .select("id, numero, vendedor_id, profiles!inner(fonte_conversas, ativo, crm_user_id, org_id, nome)")
     .eq("profiles.fonte_conversas", "crm")
     .eq("profiles.org_id", org.id);
-  const porFone = new Map<string, Dono>(), porAgente = new Map<string, Dono>();
+  const porFone = new Map<string, Dono>(), porAgente = new Map<string, Dono>(), porNome = new Map<string, Dono>();
   for (const i of (insts || []) as any[]) {
     const dono = { instancia_id: i.id, vendedor_id: i.vendedor_id };
     if (i.profiles?.crm_user_id) porAgente.set(i.profiles.crm_user_id, dono);
+    if (i.profiles?.nome && i.profiles?.ativo !== false) porNome.set(semAcento(i.profiles.nome), dono);
     const k = chaveFone(i.numero);
     if (k) porFone.set(k, dono);
   }
-  const peloAtendente = porAgente.size > 0;
+  const peloAtendente = porAgente.size > 0 && !PELO_NUMERO.has(org.slug);
+  // numero sem dono: responsavel do cartao; sem responsavel vendedor, o campo SDR 2 (ou SDR) do negocio (crm_vendas.campos)
+  const donoSemNumero = async (c: any): Promise<Dono | undefined> => {
+    const r = porAgente.get(c.assignedAgentUserId);
+    if (r) return r;
+    const { data: negs } = await sb.from("crm_vendas").select("campos").eq("org_id", org.id).eq("chat_id", c.id).limit(5);
+    for (const n of (negs || []) as any[]) {
+      const d = porNome.get(semAcento(n.campos?.["sdr-2"])) ?? porNome.get(semAcento(n.campos?.sdr));
+      if (d) return d;
+    }
+    return undefined;
+  };
   const desde = org.slug === "weevo" ? null : new Date(Date.now() - JANELA_DIAS * 86400_000).toISOString();
 
   const { data: est } = await sb.from("crm_sync_estado").select("*").eq("org_id", org.id).maybeSingle();
@@ -160,19 +178,22 @@ async function sincronizarEmpresa(org: { id: string; slug: string; crm_segredo: 
         // entrada de lead: qualquer numero, antes de olhar de quem e a conversa
         const ent = entradaDe(org.id, c);
         if (ent) entradas.push(ent);
-        const dono = peloAtendente ? porAgente.get(c.assignedAgentUserId) : porFone.get(chaveFone(c.instance?.phoneE164) || "-");
+        const doNumero = peloAtendente ? undefined : porFone.get(chaveFone(c.instance?.phoneE164) || "-");
+        const semDono = !peloAtendente && !doNumero; // numero sem vendedor (ex.: Comercial inbound)
+        const dono = peloAtendente ? porAgente.get(c.assignedAgentUserId) : doNumero ?? (PELO_NUMERO.has(org.slug) ? await donoSemNumero(c) : undefined);
         if (!dono) continue; // nao e de vendedor com conversas no CRM
         cont.conversas_sdr++;
 
+        // numero sem dono: a instancia do CRM NAO e ligada a um vendedor (o envio de mensagens procura a instancia pelo vendedor)
         await sb.from("crm_instancias").upsert({
           id: c.instance.id, nome: c.instance.name, telefone: c.instance.phoneE164, status: c.instance.status,
-          provider: c.instance.provider, instancia_id: dono.instancia_id, vendedor_id: dono.vendedor_id,
-          atualizado_em: new Date().toISOString(),
+          provider: c.instance.provider, instancia_id: semDono ? null : dono.instancia_id, vendedor_id: semDono ? null : dono.vendedor_id,
+          org_id: org.id, atualizado_em: new Date().toISOString(),
         });
 
         const prev: any = mapaConhecidas.get(c.id);
         const base = {
-          id: c.id, crm_instancia_id: c.instance.id, vendedor_id: dono.vendedor_id, status: c.status,
+          id: c.id, org_id: org.id, crm_instancia_id: c.instance.id, vendedor_id: dono.vendedor_id, status: c.status,
           responsavel_crm_id: c.assignedAgentUserId ?? null, contato_crm_id: c.contact?.id ?? null,
           contato_nome: c.contact?.name ?? null, telefone: c.contact?.phoneE164 ?? null,
           tags: (c.tags || []).map((t: any) => t.name), origem: c.deal?.originLabel ?? null,
@@ -184,6 +205,7 @@ async function sincronizarEmpresa(org: { id: string; slug: string; crm_segredo: 
         };
         const { error: e1 } = await sb.from("crm_conversas").upsert(base);
         if (e1) throw new Error("upsert conversa: " + e1.message);
+        if (semDono) continue; // numero sem dono: so a conversa e a etapa (inscricao/venda); as mensagens nao viram conversa do vendedor
 
         const mudou = !prev || !prev.ultima_msg_sync_em || (c.lastMessageAt && c.lastMessageAt > prev.ultima_msg_sync_em);
         if (!mudou) continue;

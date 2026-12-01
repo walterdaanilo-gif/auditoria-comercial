@@ -256,6 +256,28 @@ function formaDoAviso(corpo: any): string[] {
 // 26/11/2026: "Inscrito no workshop" NAO e etapa custom: e a coluna padrao "waiting" do funil Workshop (o funil principal),
 // renomeada. O selo "Aguardando Xm" da tela e outra coisa (cronometro) e nao chega pela API. Por isso "waiting" tambem e gravado.
 const ehEtapa = (s: string) => s.startsWith("custom_") || s === "waiting";
+// De quem e o cartao (mesma regra do crm-sync): numero de vendedor -> o dono do numero; numero SEM dono (ex.: Comercial inbound)
+// -> o RESPONSAVEL do cartao (profiles.crm_user_id) e, sem responsavel vendedor, o campo SDR 2 (ou SDR) do negocio (01/12/2026).
+const semAcento = (t: unknown) => String(t ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
+const chave8 = (n: unknown) => { const d = String(n ?? "").replace(/\D/g, "").replace(/^55/, ""); return d.length >= 10 ? d.slice(0, 2) + d.slice(-8) : null; };
+async function donoDoCartao(org: Org, chat: any): Promise<{ instancia_id: string; vendedor_id: string; semDono: boolean } | null> {
+  const k = chave8(chat?.instance?.phoneE164);
+  if (!k) return null;
+  const { data: insts } = await sb.from("instancias_whatsapp").select("id,numero,vendedor_id,profiles!inner(fonte_conversas,org_id,crm_user_id,nome,ativo)")
+    .eq("profiles.fonte_conversas", "crm").eq("profiles.org_id", org.id);
+  const lista = (insts ?? []) as any[];
+  const doNumero = lista.find((i) => chave8(i.numero) === k);
+  if (doNumero) return { instancia_id: doNumero.id, vendedor_id: doNumero.vendedor_id, semDono: false };
+  const resp = chat?.assignedAgentUserId ? lista.find((i) => i.profiles?.crm_user_id === chat.assignedAgentUserId) : null;
+  if (resp) return { instancia_id: resp.id, vendedor_id: resp.vendedor_id, semDono: true };
+  const { data: negs } = await sb.from("crm_vendas").select("campos").eq("org_id", org.id).eq("chat_id", chat.id).limit(5);
+  for (const n of (negs ?? []) as any[]) for (const campo of ["sdr-2", "sdr"]) {
+    const nome = semAcento(n.campos?.[campo]);
+    const v = nome ? lista.find((i) => i.profiles?.ativo !== false && semAcento(i.profiles?.nome) === nome) : null;
+    if (v) return { instancia_id: v.id, vendedor_id: v.vendedor_id, semDono: true };
+  }
+  return null;
+}
 async function gravarEtapa(org: Org, chat: any, corpo: any) {
   const patch = corpo?.data?.patch?.status ?? corpo?.data?.status;
   const doAviso = etapaDoAviso(corpo) ?? (typeof patch === "string" ? patch : null);
@@ -267,19 +289,24 @@ async function gravarEtapa(org: Org, chat: any, corpo: any) {
   if (/lead_novo$|trafego|formulario/.test(etapa) && fone.length >= 10)
     await sb.from("crm_entradas").upsert({ org_id: org.id, conversa_crm_id: chat.id, etapa, telefone_chave: fone.slice(0, 2) + fone.slice(-8), instancia: chat?.instance?.name ?? null, criada_crm_em: chat?.createdAt ?? null },
       { onConflict: "conversa_crm_id,etapa", ignoreDuplicates: true });
-  let { data: conv } = await sb.from("crm_conversas").select("id,vendedor_id").eq("org_id", org.id).eq("id", chat.id).maybeSingle();
+  let { data: conv } = await sb.from("crm_conversas").select("id,vendedor_id,crm_instancias(vendedor_id)").eq("org_id", org.id).eq("id", chat.id).maybeSingle();
+  // cartao ja conhecido em numero sem dono: vale o responsavel de AGORA (a automacao do CRM troca o responsavel na inscricao)
+  if (conv && !(conv as any).crm_instancias?.vendedor_id) {
+    const d = await donoDoCartao(org, chat);
+    if (d?.semDono && d.vendedor_id !== conv.vendedor_id) {
+      await sb.from("crm_conversas").update({ vendedor_id: d.vendedor_id, responsavel_crm_id: chat.assignedAgentUserId ?? null }).eq("id", conv.id);
+      conv = { ...conv, vendedor_id: d.vendedor_id };
+    }
+  }
   if (!conv) {
     // cartao novo que a sincronizacao (volta de ~45 min) ainda nao puxou (ex.: Francisco Celio, 26/11, inscrito 17 min apos
-    // criado): cria a conversa aqui se o numero e de vendedor com conversas no CRM; o gatilho de crm_etapas grava a etapa.
-    const k = String(chat?.instance?.phoneE164 ?? "").replace(/\D/g, "").replace(/^55/, "");
-    if (k.length < 10) return;
-    const { data: insts } = await sb.from("instancias_whatsapp").select("id,numero,vendedor_id,profiles!inner(fonte_conversas,org_id)")
-      .eq("profiles.fonte_conversas", "crm").eq("profiles.org_id", org.id);
-    const chave = (n: unknown) => { const d = String(n ?? "").replace(/\D/g, "").replace(/^55/, ""); return d.length >= 10 ? d.slice(0, 2) + d.slice(-8) : null; };
-    const dono = ((insts ?? []) as any[]).find((i) => chave(i.numero) === k.slice(0, 2) + k.slice(-8));
+    // criado): cria a conversa aqui (dono pela regra de donoDoCartao); o gatilho de crm_etapas grava a etapa.
+    const dono = await donoDoCartao(org, chat);
     if (!dono) return;
+    // numero sem dono: a instancia do CRM nao e ligada a vendedor (o envio de mensagens procura a instancia pelo vendedor)
     await sb.from("crm_instancias").upsert({ id: chat.instance.id, nome: chat.instance.name, telefone: chat.instance.phoneE164, status: chat.instance.status,
-      provider: chat.instance.provider, instancia_id: dono.id, vendedor_id: dono.vendedor_id, atualizado_em: new Date().toISOString() });
+      provider: chat.instance.provider, instancia_id: dono.semDono ? null : dono.instancia_id, vendedor_id: dono.semDono ? null : dono.vendedor_id,
+      org_id: org.id, atualizado_em: new Date().toISOString() });
     const { error } = await sb.from("crm_conversas").insert({
       id: chat.id, org_id: org.id, crm_instancia_id: chat.instance.id, vendedor_id: dono.vendedor_id, status: etapa,
       responsavel_crm_id: chat.assignedAgentUserId ?? null, contato_crm_id: chat.contact?.id ?? null, contato_nome: chat.contact?.name ?? null,
