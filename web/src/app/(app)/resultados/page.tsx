@@ -55,6 +55,7 @@ export default async function Resultados({ searchParams: spP }: { searchParams: 
             <p className="mt-1 text-ink/90">Rode o bloco "Resultados (vendas)" do arquivo supabase/schema.sql no SQL Editor do Supabase. Enquanto isso, a lista mostra só as vendas da IA e não dá para adicionar nem ajustar.</p></div></div>
       )}
       <FiltroPeriodo base="/resultados" periodo={periodo} atalhos={[["hoje", "Hoje"], ["semana", "Semana"], ["mes", "Mês"], ["30", "30 dias"]]} />
+      <div><a href={`/resultados/exportar?${volta}`} className="btn-ghost !py-1.5 text-sm" download>Exportar CSV do período (a base que a TV soma)</a></div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="card"><div className="label">Faturamento do período</div><div className="mt-1 text-3xl font-extrabold tabular-nums">{brlCompleto(total)}</div>
