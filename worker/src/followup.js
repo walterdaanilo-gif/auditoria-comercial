@@ -45,8 +45,16 @@ export async function leadsParados(db, R, { agora = Date.now() } = {}) {
   const equipe = new Map();
   const viu = (fone, quando) => { if (fone && quando && (!equipe.has(fone) || quando > equipe.get(fone))) equipe.set(fone, quando); };
   const cardCrm = new Map(); // conversa do CRM -> telefone
-  for (const c of await db.selectAll("crm_conversas", { select: "id,vendedor_id,telefone,status,ultima_msg_sdr_em" })) {
+  // dono ATUAL do lead = vendedor do cartao do CRM mais recente daquele telefone (null = cartao sem vendedor). Com os SDRs no
+  // mesmo numero o cartao e do responsavel (01/12/2026): o lead que passou do Daniel para a Wyllyanne sai do Daniel mesmo com
+  // as conversas antigas dele, e cartao sem responsavel do time nao conta para ninguem.
+  const donoAtual = new Map(), cartaoMaisNovo = new Map();
+  for (const c of await db.selectAll("crm_conversas", { select: "id,org_id,vendedor_id,telefone,status,ultima_msg_sdr_em,ultima_msg_em" })) {
     if (c.vendedor_id && c.telefone) crm.set(`${c.vendedor_id}|${chaveTelefone(digitos(c.telefone))}`, c.status);
+    if (c.telefone && (!s.org_id || c.org_id === s.org_id)) {
+      const f = chaveTelefone(digitos(c.telefone));
+      if (!cartaoMaisNovo.has(f) || (c.ultima_msg_em || "") > cartaoMaisNovo.get(f)) { cartaoMaisNovo.set(f, c.ultima_msg_em || ""); donoAtual.set(f, c.vendedor_id || null); }
+    }
     if (c.telefone) { cardCrm.set(c.id, { fone: chaveTelefone(digitos(c.telefone)) }); viu(cardCrm.get(c.id).fone, c.ultima_msg_sdr_em); }
   }
   // nota interna no CRM conta como contato do time SO para os follow-ups atrasados (pedido da gestao, 24/11/2026):
@@ -64,8 +72,11 @@ export async function leadsParados(db, R, { agora = Date.now() } = {}) {
   const leads = new Map();
   for (const c of convs) {
     const chave = c.telefone ? chaveTelefone(c.telefone) : c.contato;
-    const k = `${c.vendedor_id}|${chave}`;
-    const l = leads.get(k) || { vendedor_id: c.vendedor_id, lead: chave, telefone: c.telefone, nome: null, ultimaVendedor: null, primeiraCliente: null, ultimaConversa: null, conversaId: null, negociacao: false, fechado: false, assunto: null };
+    const atual = donoAtual.get(chave); // undefined = sem cartao no CRM (fica com o vendedor da conversa)
+    if (atual === null) continue; // cartao do CRM sem vendedor do time: nao conta para ninguem
+    const vend = atual ?? c.vendedor_id;
+    const k = `${vend}|${chave}`;
+    const l = leads.get(k) || { vendedor_id: vend, lead: chave, telefone: c.telefone, nome: null, ultimaVendedor: null, primeiraCliente: null, ultimaConversa: null, conversaId: null, negociacao: false, fechado: false, assunto: null };
     const a = auds.get(c.id);
     if (a?.venda) l.fechado = true;
     if (a && !a.venda && (a.oportunidade || a.agendou)) { l.negociacao = true; l.assunto = ASSUNTO[a.oportunidade_tipo] || (a.tipo_agendamento === "workshop" ? "vaga no workshop" : l.assunto); }
