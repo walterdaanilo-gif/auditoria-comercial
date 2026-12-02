@@ -518,7 +518,7 @@ function ListaMeta({ v, meta, modal, fechar }: { v: number; meta: number | null;
   }, [fechar]);
   const [ordem, setOrdem] = useState<Ordem>("rec");
   const linhas = ordenar(modal.linhas, ordem);
-  const grade = modal.colDetalhe ? "minmax(0,1fr) 170px 260px" : "minmax(0,1fr) 200px";
+  const grade = modal.colDetalhe ? "minmax(0,1fr) 150px 400px" : "minmax(0,1fr) 200px";
   return (
     // position fixed dentro da tela escalada: cobre a tela 1920x1080 inteira e escala junto
     <div onClick={fechar} style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--vg-veu)", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -542,7 +542,7 @@ function ListaMeta({ v, meta, modal, fechar }: { v: number; meta: number | null;
             <div key={i} style={{ display: "grid", gridTemplateColumns: grade, gap: "0 18px", alignItems: "center", background: "var(--vg-dentro)", borderRadius: 12, padding: "12px 16px" }}>
               <span className="nw" style={{ fontSize: 22, fontWeight: 700, overflow: "hidden", textOverflow: "ellipsis" }}>{l.cliente}</span>
               <span className="nw" style={{ fontSize: 20, fontVariantNumeric: "tabular-nums" }}>{l.data}</span>
-              {modal.colDetalhe && <span className="mu nw" style={{ fontSize: 18 }}>{l.detalhe ?? ""}</span>}
+              {modal.colDetalhe && <span className="mu nw" title={l.detalhe} style={{ fontSize: 18, overflow: "hidden", textOverflow: "ellipsis" }}>{l.detalhe ?? ""}</span>}
             </div>
           ))}
           {!modal.linhas.length && <span className="mu">Nenhum no período.</span>}
@@ -596,7 +596,7 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
       {p.conversas && temItem(q, "conversas") && <MetaBarra rotulo="Conversas trocadas" v={p.conversas.v} meta={p.conversas.meta} ritmoPct={ritmoPct} compacto={compacto} />}
       {p.marcacoes && temItem(q, "marcacoes") && <QuadroMeta rotulo="Inscrições no workshop" v={p.marcacoes.v} meta={p.marcacoes.meta} ritmoPct={ritmoPct} compacto={compacto}
         modal={p.marcacoes.lista ? { titulo: `Inscrições no workshop · ${p.nome}`, sub: "no período · até 24/11 pela conversa (IA) · desde 25/11 pela etapa “Inscrito no workshop” do CRM", colDetalhe: "De onde veio",
-          linhas: p.marcacoes.lista.map((l) => ({ cliente: l.cliente, data: l.data, detalhe: l.origem === "crm" ? `CRM${l.cortesia ? " · cortesia" : ""}` : "Conversa", em: l.em })) } : null} />}
+          linhas: p.marcacoes.lista.map((l) => ({ cliente: l.cliente, data: l.data, detalhe: l.origem === "crm" ? `CRM${l.cortesia ? " · cortesia" : ""}${l.movidoPor ? ` · por ${l.movidoPor}` : ""}` : "Conversa", em: l.em })) } : null} />}
       {p.tipo === "closer" && p.agendadas && temItem(q, "agendadas") && <QuadroMeta rotulo="Reuniões agendadas" v={p.agendadas.v} meta={p.agendadas.meta} ritmoPct={ritmoPct} compacto={compacto}
         modal={p.agendadas.lista ? { titulo: `Reuniões agendadas · ${p.nome}`, sub: "cartões que entraram na etapa “Reunião de diagnóstico” (diagnóstico agendado) do CRM no período", linhas: p.agendadas.lista } : null} />}
       {reun && <QuadroMeta rotulo="Reuniões realizadas" v={p.reunioes!.v} meta={p.reunioes!.meta} ritmoPct={ritmoPct} compacto={compacto}

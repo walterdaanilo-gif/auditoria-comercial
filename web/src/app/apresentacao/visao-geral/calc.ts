@@ -23,7 +23,7 @@ export type Pessoa = {
 };
 
 // Uma inscricao no workshop: cliente, dia (DD/MM) e de onde veio (conversa = IA ate 24/11; crm = etapa "Inscrito no workshop" desde 25/11)
-export type Inscricao = { cliente: string; data: string; origem: "conversa" | "crm"; cortesia?: boolean; em?: string };
+export type Inscricao = { cliente: string; data: string; origem: "conversa" | "crm"; cortesia?: boolean; em?: string; movidoPor?: string };
 
 // Uma venda na lista do produto: cliente (e empresa), quem vendeu, dia (DD/MM) e valor
 export type VendaProduto = { cliente: string; empresa: string; vendedor: string | null; data: string; valor: number; cortesia?: boolean; em?: string };

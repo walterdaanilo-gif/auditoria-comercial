@@ -115,12 +115,12 @@ export async function GET(req: NextRequest) {
   const cab = ["Data", "Soma na TV", "Motivo de não somar", "Valor (R$)", "Origem", "Produto", "Etapa do CRM", "Cliente", "Empresa", "Vendedor", "Forma de pagamento",
     "Indicado por", "Valor lido pela IA (R$)", "Valor estimado", "Ajustada à mão", "Vista na conversa", "Conversa não acompanhada",
     "Telefone", "E-mail", "Closer (CRM)", "SDR (CRM)", "Produtos do negócio no CRM", "Valor total do negócio no CRM (R$)", "Situação do negócio",
-    "Negócio aberto em", "Ganho no CRM em", "Entrou na etapa de venda em", "Dia acertado à mão", "ID do negócio no CRM", "ID do cartão no CRM", "Chave"];
+    "Negócio aberto em", "Ganho no CRM em", "Entrou na etapa de venda em", "Dia acertado à mão", "ID do negócio no CRM", "ID do cartão no CRM", "Movido por (CRM)", "Chave"];
   const linhas: (string | number)[][] = [...res.linhas].sort((a, b) => a.data.localeCompare(b.data) || a.chave.localeCompare(b.chave)).map((r) => [
     ddmmaaaa(r.data), somaNaTv(r) ? "Sim" : "Não", motivo(r), reais(r.valor), ORIGEM[r.origem], rotuloProduto(r.produto), r.etapa ? ETAPA[r.etapa] ?? r.etapa : "",
     r.cliente, r.empresa, r.vendedorId ? nomes.get(r.vendedorId) ?? r.vendedorId : "", r.forma ? rotuloForma(r.forma) : "",
     r.indicadoPor ?? "", reais(r.valorIA), r.valorEstimado === "crm" ? "valor do CRM" : r.valorEstimado === "padrao" ? "valor padrão" : "",
-    r.ajustada ? "Sim" : "", r.naConversa ? "Sim" : "", r.naoAcompanhada ? "Sim" : "", ...extras(r), r.chave,
+    r.ajustada ? "Sim" : "", r.naConversa ? "Sim" : "", r.naoAcompanhada ? "Sim" : "", ...extras(r), r.movidoPor ?? "", r.chave,
   ]);
   const somam = res.linhas.filter(somaNaTv);
   const soma = (l: Resultado[]) => reais(Math.round(l.reduce((s, r) => s + (r.valor ?? 0), 0) * 100) / 100);

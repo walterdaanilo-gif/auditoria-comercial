@@ -40,6 +40,7 @@ export type Resultado = {
   indicadoPor?: string;             // so na venda do CRM: "Indicado por" do negocio (vazio = nao foi indicado ou nao informado)
   etapa?: EtapaVenda;               // a partir de 24/11/2026: etapa do funil em que a venda entrou (ver ETAPAS_VENDA)
   cortesia?: boolean;               // desde 24/11: inscrito no workshop com valor zerado no CRM (R$ 0): conta como inscrito, nao soma
+  movidoPor?: string;               // desde 02/12: quem moveu o cartao para a etapa de venda no CRM (nome, "automação do CRM", "integração (site/API)")
   naoAcompanhada?: boolean;         // desde 24/11: negocio ganho numa conversa que o Cabueta nao acompanha (numero nao conectado, ex.: o do Rai).
                                     // Soma no faturamento da empresa, mas so vai para um vendedor pelo campo Closer/SDR do negocio (nunca pelo vendedor do workshop)
 };
@@ -79,7 +80,7 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
   // janela maior para achar a mesma venda antes ou depois do periodo (e nao contar de novo)
   const deLargo = somaDias(de, -JANELA_CRM);
   const comEtapas = ate >= REGRA_ETAPAS_DESDE;
-  const [rAud, rAj, rCrm, rCfg, rPerf, rWs, rComp, rEt] = await Promise.all([
+  const [rAud, rAj, rCrm, rCfg, rPerf, rWs, rComp, rEt, rUsu] = await Promise.all([
     db.from("auditorias").select("id,vendedor_id,venda_tipo,venda_valor,venda_cupom,conversas!inner(id,data,canal,contato,contato_nome,telefone)")
       .eq("org_id", org).eq("venda", true).neq("conversas.canal", "importada").gte("conversas.data", deLargo).lte("conversas.data", ate).limit(5000),
     db.from("resultados_vendas").select("*").eq("org_id", org).gte("data", de).lte("data", ate).limit(5000),
@@ -88,19 +89,21 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
     db.from("crm_vendas").select("deal_id,chat_id,status,contato_crm_id,telefone,cliente,valor_cents,aberto_em,ganho_em,sincronizado_em,vendedor_id,produto,tipo,produtos,campos,dia_venda_manual,rateio_manual").eq("org_id", org).in("status", ["won", "open"]).limit(5000),
     // quem leva as vendas de workshop (Configuracoes; na Weevo, o Ruan)
     db.from("audit_settings").select("vendedor_workshop,workshop_valor_padrao").eq("org_id", org).maybeSingle(),
-    db.from("profiles").select("id,nome,org_id,ativo").limit(1000),
+    db.from("profiles").select("id,nome,org_id,ativo,crm_user_id").limit(1000),
     // negocios de valor de workshop (ate R$ 1.000, qualquer situacao menos perdido): o valor que o cliente pagou, quando a conversa nao diz
     db.from("crm_vendas").select("telefone,valor_cents,aberto_em").eq("org_id", org).neq("status", "lost").gt("valor_cents", 0).lte("valor_cents", 100000).limit(5000),
     // imagens e documentos que o cliente mandou no WhatsApp (comprovante): so contato e hora
     db.rpc("crm_comprovantes", { p_org: org, p_de: `${somaDias(deLargo, -3)}T00:00:00-03:00`, p_ate: `${somaDias(ate, 2)}T23:59:59-03:00` }),
     // cartoes que entraram nas etapas de venda desde 24/11 (historico de etapas, tabela crm_etapas)
     comEtapas
-      ? db.from("crm_etapas").select("conversa_id,vendedor_id,etapa,em").eq("org_id", org)
+      ? db.from("crm_etapas").select("conversa_id,vendedor_id,etapa,em,movido_por_tipo,movido_por_crm_id").eq("org_id", org)
         .or(CODIGOS_ETAPA.map(([c]) => `etapa.like.%${c}`).join(","))
         // sem limite no fim do periodo: a venda de 30/11 cujo cartao so entrou na etapa em 01/12 (ou que teve o dia acertado a mao)
         // precisa achar a entrada para o mes de novembro tambem; o dia de cada venda continua decidindo em que periodo ela cai
         .gte("em", `${REGRA_ETAPAS_DESDE}T00:00:00-03:00`).order("em").limit(5000)
       : Promise.resolve({ data: [], error: null }),
+    // nomes dos usuarios do CRM fora do time (gestao etc.; o time vem de profiles.crm_user_id), para "movido por"
+    db.from("crm_usuarios").select("crm_user_id,nome").eq("org_id", org),
   ]);
   const tabelaOk = !rAj.error;
   const ajustes = (tabelaOk ? rAj.data ?? [] : []) as Ajuste[];
@@ -147,14 +150,23 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
   type Neg = Crm & { chat_id?: string | null; status?: string; sincronizado_em?: string | null };
   const brutos = (rCrm.error ? [] : rCrm.data ?? []) as Neg[];
   // ---- etapas de venda (desde 24/11): uma entrada por conversa e etapa (cartao que vai e volta nao conta de novo em 30 dias)
-  type Entrada = { conversa_id: string; vendedor_id: string | null; etapa: EtapaVenda; em: string; dia: string; negocio?: Neg };
+  type Entrada = { conversa_id: string; vendedor_id: string | null; etapa: EtapaVenda; em: string; dia: string; negocio?: Neg; movidoPor?: string };
+  // quem moveu o cartao (crm_etapas.movido_por_*, gravado desde 02/12): pessoa pelo nome; automacao e integracao pelo tipo
+  const nomeCrm = new Map<string, string>([
+    ...((rUsu.error ? [] : rUsu.data ?? []) as { crm_user_id: string; nome: string }[]).map((u): [string, string] => [u.crm_user_id, u.nome]),
+    ...((rPerf.error ? [] : rPerf.data ?? []) as { nome: string; org_id: string | null; crm_user_id: string | null }[])
+      .filter((p) => p.crm_user_id && p.org_id === org).map((p): [string, string] => [p.crm_user_id as string, p.nome]),
+  ]);
+  const quemMoveu = (tipo?: string | null, id?: string | null): string | undefined =>
+    tipo === "pessoa" ? (id && nomeCrm.get(id)) || `outro usuário do CRM${id ? ` (${id.slice(0, 8)})` : ""}`
+      : tipo === "automacao" ? "automação do CRM" : tipo === "integracao" ? "integração (site/API)" : tipo || undefined;
   const entradas: Entrada[] = [];
-  for (const e of (rEt.error ? [] : rEt.data ?? []) as { conversa_id: string; vendedor_id: string | null; etapa: string; em: string }[]) {
+  for (const e of (rEt.error ? [] : rEt.data ?? []) as { conversa_id: string; vendedor_id: string | null; etapa: string; em: string; movido_por_tipo?: string | null; movido_por_crm_id?: string | null }[]) {
     const etapa = etapaDeVenda(e.etapa), dia = diaBR(e.em);
     if (!etapa || dia < REGRA_ETAPAS_DESDE) continue;
     const ant = entradas.filter((x) => x.conversa_id === e.conversa_id && x.etapa === etapa).at(-1);
     if (ant && distDias(ant.dia, dia) <= JANELA) continue;
-    entradas.push({ conversa_id: e.conversa_id, vendedor_id: e.vendedor_id, etapa, em: e.em, dia });
+    entradas.push({ conversa_id: e.conversa_id, vendedor_id: e.vendedor_id, etapa, em: e.em, dia, movidoPor: quemMoveu(e.movido_por_tipo, e.movido_por_crm_id) });
   }
   // o negocio da conversa: o mais recente aberto ate a entrada na etapa (ganho ou aberto; perdido nao conta)
   const porChat = new Map<string, Neg[]>();
@@ -212,7 +224,7 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
       cliente: v.cliente?.trim() ?? "", empresa: typeof v.campos?.["nome-da-empresa"] === "string" ? v.campos["nome-da-empresa"] : "",
       produto: PRODUTOS.some(([k]) => k === v.tipo) ? v.tipo : "outro", forma: null, valor: v.valor_cents != null ? v.valor_cents / 100 : null,
       valorIA: null, ajustada: false, excluida: false, duplicada: v.repetidaDe ? "produtos já contados em outro negócio do cliente" : fora, naoLancada: false, naConversa: !!v.vista,
-      indicadoPor: indicadorDoCrm(v.campos),
+      indicadoPor: indicadorDoCrm(v.campos), movidoPor: entradaDoNegocio.get(v.deal_id)?.movidoPor,
       ...(semHistorico(v) ? { naoAcompanhada: true } : {}),
       ...(ets.length ? { etapa: ets.includes("venda_fechada") ? "venda_fechada" : ets[0] } : semHistorico(v) && !fora ? { etapa: v.tipo === "plataforma" ? "comprou_a_plataforma" : "venda_fechada" } : {}),
     });
@@ -232,7 +244,7 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
       empresa: typeof n?.campos?.["nome-da-empresa"] === "string" ? n.campos["nome-da-empresa"] : "",
       produto: ETAPAS_VENDA[e.etapa] ?? (n ? tipoDoProduto(n.produto, n.valor_cents) : "outro"), forma: null,
       valor: n?.valor_cents ? n.valor_cents / 100 : null, valorIA: null, ajustada: false, excluida: false, duplicada: null, naoLancada: false, naConversa: false,
-      indicadoPor: indicadorDoCrm(n?.campos), etapa: e.etapa, fone: chaveFone(n?.telefone ?? c?.telefone),
+      indicadoPor: indicadorDoCrm(n?.campos), etapa: e.etapa, movidoPor: e.movidoPor, fone: chaveFone(n?.telefone ?? c?.telefone),
     } as Resultado & { fone: string });
   }
   const cfg = (rCfg.error ? null : rCfg.data) as { vendedor_workshop: string | null; workshop_valor_padrao?: number | string | null } | null;

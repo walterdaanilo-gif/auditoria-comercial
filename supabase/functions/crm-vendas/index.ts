@@ -284,7 +284,19 @@ async function donoDoCartao(org: Org, chat: any): Promise<DonoCartao | null> {
   }
   return null;
 }
+// quem fez a mudanca (data.actor do aviso): pessoa (userId), automacao do CRM (flowId) ou integracao (apiKeyId: site, scripts)
+// (supabase/crm_etapas_quem_moveu.sql). Sem actor no aviso: null.
+function atorDoAviso(corpo: any): { tipo: string; id: string | null } | null {
+  const a = corpo?.data?.actor;
+  if (!a || typeof a !== "object") return null;
+  if (a.userId) return { tipo: "pessoa", id: String(a.userId) };
+  if (a.flowId) return { tipo: "automacao", id: String(a.flowId) };
+  if (a.apiKeyId) return { tipo: "integracao", id: String(a.apiKeyId) };
+  return typeof a.type === "string" ? { tipo: a.type, id: null } : null;
+}
 async function gravarEtapa(org: Org, chat: any, corpo: any) {
+  const ator = atorDoAviso(corpo);
+  const movido = { movido_por_tipo: ator?.tipo ?? null, movido_por_crm_id: ator?.id ?? null };
   const patch = corpo?.data?.patch?.status ?? corpo?.data?.status;
   const doAviso = etapaDoAviso(corpo) ?? (typeof patch === "string" ? patch : null);
   const etapa = String(doAviso ?? chat?.status ?? "");
@@ -325,19 +337,24 @@ async function gravarEtapa(org: Org, chat: any, corpo: any) {
     if (error) console.error("[crm-vendas] conversa nova:", error.message.slice(0, 120));
     // o aviso chega na hora da mudanca, mas so e registrado em crm_eventos no fim: o gatilho (crm_etapa_quando) ainda nao
     // o ve e usaria a criacao do cartao. A mudanca e AGORA.
-    else await sb.from("crm_etapas").update({ em: new Date().toISOString() }).eq("conversa_id", chat.id).eq("etapa", etapa);
+    else await sb.from("crm_etapas").update({ em: new Date().toISOString(), ...movido }).eq("conversa_id", chat.id).eq("etapa", etapa);
     return; // o gatilho ja gravou a etapa
   }
-  const { data: ult } = await sb.from("crm_etapas").select("etapa").eq("conversa_id", conv.id).order("em", { ascending: false }).limit(1).maybeSingle();
-  if (ult?.etapa === etapa) return;
-  await sb.from("crm_etapas").insert({ org_id: org.id, conversa_id: conv.id, vendedor_id: conv.vendedor_id, etapa, anterior: ult?.etapa ?? null });
+  const { data: ult } = await sb.from("crm_etapas").select("id,etapa,movido_por_tipo").eq("conversa_id", conv.id).order("em", { ascending: false }).limit(1).maybeSingle();
+  if (ult?.etapa === etapa) {
+    // a sincronizacao ja gravou esta entrada (sem o aviso ainda): completa quem moveu
+    if (!ult.movido_por_tipo && ator) await sb.from("crm_etapas").update(movido).eq("id", ult.id);
+    return;
+  }
+  await sb.from("crm_etapas").insert({ org_id: org.id, conversa_id: conv.id, vendedor_id: conv.vendedor_id, etapa, anterior: ult?.etapa ?? null, ...movido });
 }
 
 // ---------- aviso do CRM: um cartao mudou de etapa ----------
 async function tratarEvento(org: Org, corpo: any) {
   const chave = Deno.env.get(org.crm_segredo) || "";
   const evento = String(corpo?.event ?? corpo?.type ?? corpo?.eventType ?? corpo?.name ?? "").slice(0, 60);
-  const registrar = (chat: string | null, acao: string) => sb.from("crm_eventos").insert({ org: org.slug, evento, chaves: formaDoAviso(corpo ?? {}), chat_id: chat, acao });
+  const registrar = (chat: string | null, acao: string) => sb.from("crm_eventos").insert({ org: org.slug, evento, chaves: formaDoAviso(corpo ?? {}), chat_id: chat, acao,
+    ator_tipo: atorDoAviso(corpo)?.tipo ?? null, ator_id: atorDoAviso(corpo)?.id ?? null });
   if (!chave || !corpo || typeof corpo !== "object") { await registrar(null, "sem_corpo_ou_chave"); return; }
 
   // candidatos a id da conversa: primeiro as chaves que falam de chat/conversa, depois qualquer id

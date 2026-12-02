@@ -120,7 +120,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     return { vendedor_id: a.vendedor_id, dia, importada: a.conversas?.canal === "importada", cliente: a.conversas?.contato_nome?.trim() || fone };
   }).filter((a) => !a.importada && a.dia >= ini && a.dia <= hoje && a.dia < INSCRICOES_CRM_DESDE);
   const listaInscricoes = (id: string): Inscricao[] | undefined => insConversa ? [
-    ...inscritosCrm.filter((r) => r.vendedorId === id).map((r) => ({ cliente: r.cliente || "—", dia: r.data, origem: "crm" as const, cortesia: !!r.cortesia })),
+    ...inscritosCrm.filter((r) => r.vendedorId === id).map((r) => ({ cliente: r.cliente || "—", dia: r.data, origem: "crm" as const, cortesia: !!r.cortesia, movidoPor: r.movidoPor })),
     ...insConversa.filter((a) => a.vendedor_id === id).map((a) => ({ cliente: a.cliente || "—", dia: a.dia, origem: "conversa" as const })),
   ].sort((x, y) => y.dia.localeCompare(x.dia)).map(({ dia, ...r }) => ({ ...r, data: ddmm(dia), em: dia })) : undefined;
   const somaDe = (id: string) => ({ respostas: linhas.filter((l) => l.vendedor_id === id).reduce((s, l) => s + n(l.respostas), 0), marcacoes: inscricoesDe(id) });
