@@ -27,6 +27,7 @@ const seloRitmo = (difPts: number) => (difPts >= 0 ? "no ritmo" : `${Math.round(
 // Periodo escolhido na tela (mes atual, semana atual, hoje ou datas livres). So no mes atual valem meta do mes, ritmo e projecao.
 export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<VisaoGeralDados> {
   const ini = periodo.de, hoje = periodo.ate; // hoje = ultimo dia do periodo (nunca depois de hoje)
+  const hojeReal = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()); // o dia de hoje, em Brasilia
   const mensal = periodo.p === "mes";
   const ano = Number(hoje.slice(0, 4)), mes = Number(hoje.slice(5, 7));
   const fim = mensal ? `${hoje.slice(0, 8)}${String(new Date(Date.UTC(ano, mes, 0)).getUTCDate()).padStart(2, "0")}` : hoje;
@@ -51,7 +52,9 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     // mesma conta do painel de atendimento: tempos de resposta das conversas auditadas
     db.from("auditorias").select("vendedor_id,primeira_resposta_seg,tempo_medio_resposta_seg,respostas_sdr,conversas!inner(data,canal)").eq("org_id", org).neq("conversas.canal", "importada").gte("conversas.data", ini).lte("conversas.data", hoje).limit(5000),
     // so desta empresa (conversas_sem_retorno_org, supabase/sem_retorno_org.sql): a conta antiga cortava em 100 de todas as empresas
-    comRetentativa(() => db.rpc("conversas_sem_retorno_org", { p_org: org, p_from: ini, p_to: hoje, p_min: 15 })),
+    // 02/12/2026 (pedido da gestao): e o retrato de AGORA, nao do periodo: quem esta esperando resposta, de conversas dos
+    // ultimos 30 dias (na virada do mes, o lead de 30/11 ainda sem resposta sumia do "mes atual")
+    comRetentativa(() => db.rpc("conversas_sem_retorno_org", { p_org: org, p_from: somaDias(hojeReal, -30), p_to: hojeReal, p_min: 15 })),
     // closer: cartoes que ENTRARAM em "Diagnostico realizado" (reuniao feita) no funil do CRM (tabela crm_etapas)
     db.from("crm_etapas").select("conversa_id,vendedor_id,etapa,em,crm_conversas(contato_nome,telefone)").eq("org_id", org).or("etapa.like.%diagnostico_realizado,etapa.like.%reuniao_de_diagnostico")
       .gte("em", `${ini}T00:00:00-03:00`).lte("em", `${hoje}T23:59:59.999-03:00`).limit(5000),
@@ -198,7 +201,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   };
   const kpis: VisaoGeralDados["kpis"] = {
     semretorno: semRetorno === null ? { valor: null, sub: "não foi possível ler agora", tom: "neutro" }
-      : { valor: semRetorno >= 500 ? "500+" : String(semRetorno), sub: "o lead escreveu e ficou mais de 15 min sem resposta", tom: semRetorno > 0 ? "bad" : "ok", lista: listaSem },
+      : { valor: semRetorno >= 500 ? "500+" : String(semRetorno), sub: "esperando resposta agora (mais de 15 min) · conversas dos últimos 30 dias", tom: semRetorno > 0 ? "bad" : "ok", lista: listaSem },
     primeira: priMedia === null ? { valor: null, sub: "sem conversas auditadas no período", tom: "neutro" }
       : { valor: duracao(priMedia), sub: "média do período", tom: priMedia / 60 <= sla ? "ok" : "bad", selo: priMedia / 60 <= sla ? `dentro de ${sla} min` : `acima de ${sla} min` },
     nota: tot.aud ? { valor: nota(tot.nota / tot.aud), sub: `${inteiro(tot.aud)} auditadas no período`, tom: tot.nota / tot.aud >= 7 ? "ok" : tot.nota / tot.aud >= 4 ? "warn" : "bad" } : { valor: null, sub: "sem auditorias no período", tom: "neutro" },
