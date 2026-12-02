@@ -97,7 +97,9 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
     comEtapas
       ? db.from("crm_etapas").select("conversa_id,vendedor_id,etapa,em").eq("org_id", org)
         .or(CODIGOS_ETAPA.map(([c]) => `etapa.like.%${c}`).join(","))
-        .gte("em", `${REGRA_ETAPAS_DESDE}T00:00:00-03:00`).lte("em", `${ate}T23:59:59.999-03:00`).order("em").limit(5000)
+        // sem limite no fim do periodo: a venda de 30/11 cujo cartao so entrou na etapa em 01/12 (ou que teve o dia acertado a mao)
+        // precisa achar a entrada para o mes de novembro tambem; o dia de cada venda continua decidindo em que periodo ela cai
+        .gte("em", `${REGRA_ETAPAS_DESDE}T00:00:00-03:00`).order("em").limit(5000)
       : Promise.resolve({ data: [], error: null }),
   ]);
   const tabelaOk = !rAj.error;

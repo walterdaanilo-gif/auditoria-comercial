@@ -20,7 +20,8 @@ export async function GET(req: NextRequest) {
   const { data: tk } = await db.from("ao_vivo_link").select("token").eq("id", 1).maybeSingle();
   if (!tk?.token || !igual(k, tk.token)) return NextResponse.json({ ok: false, erro: "Link inválido." }, { status: 401, headers: { "Cache-Control": "no-store" } });
   const p = req.nextUrl.searchParams.get("p") ?? "mes";
-  const periodo = lerPeriodo({ p: ["hoje", "semana", "mes"].includes(p) ? p : "mes" }, "mes");
+  const de = req.nextUrl.searchParams.get("de") ?? undefined, ate = req.nextUrl.searchParams.get("ate") ?? undefined; // periodo livre (ex.: o mes passado)
+  const periodo = lerPeriodo({ p: ["hoje", "semana", "mes"].includes(p) ? p : "mes", de, ate }, "mes");
   try {
     const { data: org } = await db.from("organizacoes").select("id").eq("slug", "weevo").maybeSingle();
     if (!org) return NextResponse.json({ ok: false, erro: "Empresa não encontrada." }, { status: 404, headers: { "Cache-Control": "no-store" } });
