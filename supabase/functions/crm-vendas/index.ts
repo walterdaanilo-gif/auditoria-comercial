@@ -323,6 +323,9 @@ async function gravarEtapa(org: Org, chat: any, corpo: any) {
       criada_crm_em: chat.createdAt ?? null, raw: chat, sincronizada_em: new Date().toISOString(),
     });
     if (error) console.error("[crm-vendas] conversa nova:", error.message.slice(0, 120));
+    // o aviso chega na hora da mudanca, mas so e registrado em crm_eventos no fim: o gatilho (crm_etapa_quando) ainda nao
+    // o ve e usaria a criacao do cartao. A mudanca e AGORA.
+    else await sb.from("crm_etapas").update({ em: new Date().toISOString() }).eq("conversa_id", chat.id).eq("etapa", etapa);
     return; // o gatilho ja gravou a etapa
   }
   const { data: ult } = await sb.from("crm_etapas").select("etapa").eq("conversa_id", conv.id).order("em", { ascending: false }).limit(1).maybeSingle();
