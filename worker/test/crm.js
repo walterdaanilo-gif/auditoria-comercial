@@ -23,7 +23,7 @@ db.tables.crm_conversas = [
   { id: "c2", vendedor_id: NICK, telefone: "+5584933334444", contato_nome: "Grupo do time", status: "custom_chat_interno" },
   { id: "c3", vendedor_id: NICK, telefone: "+5584994094046", contato_nome: "Nickson Da Weevo", status: "open" },
   { id: "c4", vendedor_id: NICK, telefone: "+5584955556666", contato_nome: "Pedro", status: "custom_pos_vendas_perdido" },
-  { id: "c5", vendedor_id: NICK, telefone: "+5584922223333", contato_nome: "Lia", status: "pending" },
+  { id: "c5", vendedor_id: NICK, telefone: "+5584922223333", contato_nome: "Lia", status: "custom_interessado_no_workshop" }, // funil Workshop (SDR)
 ];
 const m = (id, conv, direcao, dia, hora, extra = {}) => ({ id, conversa_id: conv, direcao, tipo: "text", texto: `msg ${id}`, enviada_em: em(dia, hora), nota_interna: false, automatica: false, apagada_em: null, ...extra });
 db.tables.crm_mensagens = [
@@ -66,8 +66,16 @@ assert.equal(parados[0].semResposta, true); assert.equal(parados[0].dias, 8);
     lia.status = s;
     assert.deepEqual((await leadsParados(db, R)).map(l => l.nome), [], `etapa ${s}: fora do follow-up`);
   }
-  lia.status = "custom_vendas_2_em_negociacao";
-  assert.deepEqual((await leadsParados(db, R)).map(l => l.nome), ["Lia"], "em negociacao continua contando");
+  // so conta cartao em etapa aberta do funil certo: SDR no Workshop; Closer no Vendas (pedido da gestao, 03/12/2026)
+  for (const s of ["pending", "open", "resolved", "closed", "custom_vendas_2_em_negociacao", "custom_interno_entrada", "custom_pos_vendas_entrada"])
+    { lia.status = s; assert.deepEqual((await leadsParados(db, R)).map(l => l.nome), [], `SDR em ${s}: fora do follow-up`); }
+  for (const s of ["custom_interessado_no_workshop", "waiting", "custom_noshow_workshop", "custom_veio_ao_workshop_diagnostico_realizado"])
+    { lia.status = s; assert.deepEqual((await leadsParados(db, R)).map(l => l.nome), ["Lia"], `SDR em ${s}: conta`); }
+  const perfilNick = db.tables.profiles.find(p => p.id === NICK);
+  perfilNick.funcao = "closer"; const Rc = await carregarRegras(db);
+  lia.status = "custom_vendas_2_em_negociacao"; assert.deepEqual((await leadsParados(db, Rc)).map(l => l.nome), ["Lia"], "Closer no funil Vendas: conta");
+  lia.status = "custom_interessado_no_workshop"; assert.deepEqual((await leadsParados(db, Rc)).map(l => l.nome), [], "Closer no funil Workshop: nao conta");
+  perfilNick.funcao = "sdr";
   lia.status = antes;
 }
 // nota interna no CRM conta como contato do time so para o follow-up: com nota da Lia ha 2 dias, ela sai

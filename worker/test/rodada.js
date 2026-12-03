@@ -33,7 +33,8 @@ db.tables.auditorias.push({ id: "a-parado", conversa_id: "parado", vendedor_id: 
 db.tables.mensagens.push({ id: "p1", conversa_id: "parado", vendedor_id: SDR, remetente: "cliente", texto: "quero saber da imersão", tipo: "texto", enviada_em: `${velho}T00:00:00-03:00` },
   { id: "p2", conversa_id: "parado", vendedor_id: SDR, remetente: "vendedor", texto: "te mando os detalhes", tipo: "texto", enviada_em: `${velho}T00:01:00-03:00` });
 db.tables.instancias_whatsapp = [{ id: INST, vendedor_id: SDR, numero: "5584986483304" }, { id: "inst-walter", vendedor_id: "walter", numero: "5584936180882" }];
-db.tables.crm_conversas = [];
+// o lead so conta se o cartao do CRM esta numa etapa aberta do funil Workshop (SDR); sem cartao no funil, nao e follow-up
+db.tables.crm_conversas = [{ id: "crm-carla", vendedor_id: SDR, telefone: "+5584911112222", contato_nome: "Carla Dias", status: "custom_interessado_no_workshop", ultima_msg_em: `${velho}T00:01:00-03:00` }];
 
 // 12h: a de ontem (parada ha horas) e auditada; a de hoje, parada so 30 min (regra de 2h), espera. Sem resumo.
 const enviados = [];

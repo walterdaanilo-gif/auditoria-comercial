@@ -3,7 +3,6 @@ import { addDays, today } from "./config.js";
 import { enviarWhatsApp } from "./envio.js";
 import { carregarRegras, chaveTelefone } from "./auditor.js";
 import { destinoResumo, mandar } from "./relatorio.js";
-import { crmPotencial } from "./crm.js";
 
 const SITE = (process.env.SITE_URL || "https://auditoria-comercial-omega.vercel.app").replace(/\/$/, "");
 const ASSUNTO = { interesse_workshop: "interesse no workshop", interesse_imersao: "interesse na imersão", reuniao_imersao: "reunião de imersão", reuniao_implementacao: "reunião de implementação" };
@@ -16,12 +15,20 @@ export const NOTAS_DESDE = "2026-11-24T00:00:00-03:00";
 // como contato com o cliente (pedido da gestao, 30/11/2026). Id do usuario no CRM Q5 (autor_crm_id das notas).
 export const NOTAS_AUTORES_FORA = new Set(["961cc3ad-046f-4fab-8a16-0d09c0959b75"]);
 export const encerradoNoCrm = status => /_(perdido|ganho)$/.test(String(status || ""));
+// Follow-up atrasado so conta para cartao DENTRO de um funil de venda do CRM, em etapa ainda aberta (pedido da gestao, 03/12/2026):
+//   SDR    -> funil Workshop (interessado no workshop, inscrito = "waiting", no-show, veio ao workshop, reagendado...)
+//   Closer -> funil Vendas (custom_vendas_2_*: entrada, diagnostico, proposta, negociacao...)
+// Cartao solto (open, pending, resolved, closed), de outro funil (Interno, Pos-vendas, Plataforma...) ou em Perdido/Ganho fica de fora.
+export const etapaDoFunilDeFollowUp = (status, funcao) => {
+  const s = String(status || "");
+  if (!s || encerradoNoCrm(s)) return false;
+  return funcao === "closer" ? /^custom_vendas_2_/.test(s) : (s === "waiting" || /^custom_.*workshop/.test(s));
+};
 
 // Clientes potenciais sem follow-up: a ultima mensagem DO VENDEDOR (WhatsApp ou historico do CRM) tem N dias ou mais
-// (ou o lead escreveu ha N dias e nunca teve resposta). Potencial = a IA viu negociacao (interesse, reuniao, vaga)
-// OU o CRM marca a conversa como ativa. Venda fechada, chat interno, pos-venda perdido e numeros ignorados ficam de fora.
-// Cartao em etapa de Perdido ou de Ganho no CRM (de qualquer funil, ex.: custom_vendas_2_perdido, custom_plataforma_ganho)
-// tambem fica de fora: o negocio ja terminou (pedido da gestao, 24/11/2026).
+// (ou o lead escreveu ha N dias e nunca teve resposta). Desde 03/12/2026 so conta o lead cujo cartao esta numa etapa ABERTA
+// do funil certo: SDR no funil Workshop, Closer no funil Vendas (etapaDoFunilDeFollowUp). Cartao solto, de outro funil, em
+// Perdido ou Ganho (ex.: custom_vendas_2_perdido), venda fechada e numeros ignorados ficam de fora.
 // Um lead = vendedor + telefone (DDD + 8 digitos), juntando WhatsApp e CRM.
 export async function leadsParados(db, R, { agora = Date.now() } = {}) {
   const s = R.bruto, dias = s.followup_alerta_d ?? 6;
@@ -39,7 +46,6 @@ export async function leadsParados(db, R, { agora = Date.now() } = {}) {
     }
   }
   // status do CRM Q5 por lead (mesmos numeros do WhatsApp)
-  const crm = new Map();
   // ultima mensagem de QUALQUER pessoa da equipe para cada cliente (outro vendedor, outro numero ou conversa do CRM):
   // se alguem do time ja falou com o cliente, ele nao esta sem follow-up
   const equipe = new Map();
@@ -48,12 +54,12 @@ export async function leadsParados(db, R, { agora = Date.now() } = {}) {
   // dono ATUAL do lead = vendedor do cartao do CRM mais recente daquele telefone (null = cartao sem vendedor). Com os SDRs no
   // mesmo numero o cartao e do responsavel (01/12/2026): o lead que passou do Daniel para a Wyllyanne sai do Daniel mesmo com
   // as conversas antigas dele, e cartao sem responsavel do time nao conta para ninguem.
-  const donoAtual = new Map(), cartaoMaisNovo = new Map();
+  // etapa ATUAL do lead = etapa do mesmo cartao mais recente (o que decide o dono): so ela diz em que funil o lead esta hoje
+  const donoAtual = new Map(), cartaoMaisNovo = new Map(), etapaAtual = new Map();
   for (const c of await db.selectAll("crm_conversas", { select: "id,org_id,vendedor_id,telefone,status,ultima_msg_sdr_em,ultima_msg_em" })) {
-    if (c.vendedor_id && c.telefone) crm.set(`${c.vendedor_id}|${chaveTelefone(digitos(c.telefone))}`, c.status);
     if (c.telefone && (!s.org_id || c.org_id === s.org_id)) {
       const f = chaveTelefone(digitos(c.telefone));
-      if (!cartaoMaisNovo.has(f) || (c.ultima_msg_em || "") > cartaoMaisNovo.get(f)) { cartaoMaisNovo.set(f, c.ultima_msg_em || ""); donoAtual.set(f, c.vendedor_id || null); }
+      if (!cartaoMaisNovo.has(f) || (c.ultima_msg_em || "") > cartaoMaisNovo.get(f)) { cartaoMaisNovo.set(f, c.ultima_msg_em || ""); donoAtual.set(f, c.vendedor_id || null); etapaAtual.set(f, c.status); }
     }
     if (c.telefone) { cardCrm.set(c.id, { fone: chaveTelefone(digitos(c.telefone)) }); viu(cardCrm.get(c.id).fone, c.ultima_msg_sdr_em); }
   }
@@ -90,8 +96,8 @@ export async function leadsParados(db, R, { agora = Date.now() } = {}) {
   }
   const limite = agora - dias * 86400_000;
   return [...leads.values()].map(l => {
-    const status = crm.get(`${l.vendedor_id}|${l.lead}`);
-    const potencial = !l.fechado && (l.negociacao || (status !== undefined && crmPotencial(status))) && !(status !== undefined && !crmPotencial(status)) && !encerradoNoCrm(status);
+    const status = etapaAtual.get(l.lead);
+    const potencial = !l.fechado && etapaDoFunilDeFollowUp(status, R.funcao.get(l.vendedor_id));
     // conta desde a ultima mensagem de alguem da equipe para o cliente; ninguem falou: desde que o lead escreveu
     const daEquipe = equipe.get(l.lead) || null;
     const ultimaDoTime = [l.ultimaVendedor, daEquipe].filter(Boolean).sort().pop() || null;
