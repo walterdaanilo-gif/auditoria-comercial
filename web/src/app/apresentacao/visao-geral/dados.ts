@@ -175,7 +175,11 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   const medio = pesoMedio ? comMedio.reduce((s, t) => s + n(t.tempo_medio_resposta_seg) * n(t.respostas_sdr), 0) / pesoMedio : null;
   const tot = linhas.reduce((t, l) => ({ aud: t.aud + n(l.auditadas), nota: t.nota + n(l.nota_soma), lig: t.lig + n(l.ligacoes), atend: t.atend + n(l.ligacoes_atendidas) }), { aud: 0, nota: 0, lig: 0, atend: 0 });
   const sdrLinhas = linhas.filter((l) => sdrIds.has(l.vendedor_id));
-  const conversasTime = sdrLinhas.reduce((s, l) => s + n(l.respostas), 0), marcacoesTime = sdrs.reduce((s, p) => s + inscricoesDe(p.id), 0);
+  // inscricoes do time (03/12/2026): ate 24/11 a soma dos SDRs; desde 25/11 TODAS as inscricoes do CRM (cada uma e do responsavel
+  // do cartao; a de quem nao e SDR, ou de cartao sem responsavel do time, nao vai para nenhum quadro mas entra no total)
+  const conversasTime = sdrLinhas.reduce((s, l) => s + n(l.respostas), 0);
+  const marcacoesTime = sdrs.reduce((s, p) => s + linhas.filter((l) => l.vendedor_id === p.id && l.dia < INSCRICOES_CRM_DESDE).reduce((t, l) => t + n(l.workshop), 0), 0)
+    + inscritosCrm.length;
   type Sem = { vendedor_id: string; contato: string; contato_nome: string | null; ultima_msg_em: string; texto: string | null };
   const fim8 = (t: unknown) => String(t ?? "").replace(/\D/g, "").slice(-8);
   const interno = new Set(((rInterno.data ?? []) as { telefone: string | null }[]).map((c) => fim8(c.telefone)).filter((t) => t.length === 8));
