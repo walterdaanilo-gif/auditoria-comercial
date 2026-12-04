@@ -61,3 +61,12 @@ export function pessoaDoPerfil(nomePerfil: string | null | undefined): string | 
   if (!primeiro) return null;
   return C.people.find((p) => p.id !== SEM_DONO && norm(p.nome) === primeiro)?.id ?? null;
 }
+
+// Em qual bloco da rotina diaria cada passo de POP entra como subtarefa. Chave "POP:passo" ou "POP:*" (todos os passos).
+// O valor e o nome do bloco na rotina (routines no conteudo.json). Se a pessoa responsavel nao tem esse bloco,
+// ou o passo nao esta aqui, ele aparece em "Outras tarefas de POP do dia".
+export const BLOCO_DO_PASSO: Record<string, string> = {
+  "COM010:*": "Confirmação de presença", // POP 10: confirmacao na inscricao, D-3, D-2, D-1, ligacao, lista, D0, remarcacao
+  "EVE001:6": "Confirmação de presença", // POP 01 passo 6: rodar a regua anti-falta (e o POP 10)
+};
+export const blocoDoPasso = (t: Tarefa): string | null => BLOCO_DO_PASSO[`${t.pop.id}:${t.passo.id}`] ?? BLOCO_DO_PASSO[`${t.pop.id}:*`] ?? null;

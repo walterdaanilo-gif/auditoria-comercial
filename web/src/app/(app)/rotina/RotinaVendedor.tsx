@@ -2,7 +2,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { ChevronLeft, ChevronRight, Eye, Settings, X } from "lucide-react";
 import {
-  C, SEM_DONO, br, comecaAntesDoMeioDia, donoDoPasso, iso, pessoa, tarefasDoDia,
+  C, SEM_DONO, blocoDoPasso, br, comecaAntesDoMeioDia, donoDoPasso, iso, pessoa, tarefasDoDia,
   type Responsaveis, type Tarefa, type Workshop,
 } from "@/lib/rotina/regras";
 import { definirResponsavel, marcarFeito, salvarWorkshop, tirarWorkshop } from "./actions";
@@ -155,6 +155,8 @@ function Coluna({ pessoaId, rotulo, tarefas, feito, marcar }: { pessoaId: string
   const total = rotina.length + tarefas.length;
   const ok = rotina.filter((_, i) => feito(`r${i}`)).length + tarefas.filter((t) => feito(t.chave)).length;
   const pct = total ? Math.round((ok / total) * 100) : 0;
+  const blocos = new Set(rotina.map(([, b]) => b));
+  const fora = tarefas.filter((t) => { const b = blocoDoPasso(t); return !b || !blocos.has(b); });
   return (
     <div className="card">
       <div className="label">{rotulo}</div>
@@ -164,15 +166,38 @@ function Coluna({ pessoaId, rotulo, tarefas, feito, marcar }: { pessoaId: string
       <div className="mt-1 h-2 overflow-hidden rounded-full bg-track"><div className="h-full bg-ok" style={{ width: `${pct}%` }} /></div>
 
       <h3 className="mt-5 text-sm font-bold uppercase tracking-wider text-mute">Rotina do dia</h3>
-      {rotina.map(([hora, bloco, oque], i) => (
-        <Caixa key={i} on={feito(`r${i}`)} onChange={(v) => marcar(`r${i}`, v)}>
-          <span className="font-mono text-xs font-semibold text-brand">{hora}</span> <b>{bloco}</b>
-          <div className="text-sm text-mute">{oque}</div>
-        </Caixa>
-      ))}
+      {rotina.map(([hora, bloco, oque], i) => {
+        // passos de POP que caem hoje e pertencem a este bloco viram subtarefas dele (ver BLOCO_DO_PASSO)
+        const subs = tarefas.filter((t) => blocoDoPasso(t) === bloco);
+        return (
+          <div key={i} className="border-t border-line first:border-t-0">
+            <Caixa on={feito(`r${i}`)} onChange={(v) => marcar(`r${i}`, v)}>
+              <span className="font-mono text-xs font-semibold text-brand">{hora}</span> <b>{bloco}</b>
+              {subs.length > 0 && <span className="chip ml-2 border-warn text-warn">{subs.filter((t) => feito(t.chave)).length}/{subs.length} do workshop</span>}
+              <div className="text-sm text-mute">{oque}</div>
+            </Caixa>
+            {subs.length > 0 && (
+              <div className="mb-3 ml-8 border-l-2 border-warn/40 pl-3">
+                {subs.map((t) => (
+                  <Caixa key={t.chave} on={feito(t.chave)} onChange={(v) => marcar(t.chave, v)}>
+                    <div className="text-sm">{t.passo.t}</div>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      <span className="chip border-line text-mute">{t.pop.code} · workshop {br(t.ws.data)}</span>
+                      <span className="chip border-line text-mute">{t.passo.when}</span>
+                      {t.passo.mata && <Mata />}
+                      {t.passo.proof && <span className="chip border-line text-mute">prova: {t.passo.proof}</span>}
+                    </div>
+                    {t.passo.why && <div className="mt-1 text-xs text-mute">{t.passo.why}</div>}
+                  </Caixa>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
 
-      <h3 className="mt-5 text-sm font-bold uppercase tracking-wider text-mute">POPs do dia</h3>
-      {tarefas.length ? <ListaTarefas tarefas={tarefas} feito={feito} marcar={marcar} /> : <p className="mt-2 text-sm italic text-mute">Nenhuma tarefa de POP neste dia.</p>}
+      <h3 className="mt-5 text-sm font-bold uppercase tracking-wider text-mute">Outras tarefas de POP do dia</h3>
+      {fora.length ? <ListaTarefas tarefas={fora} feito={feito} marcar={marcar} /> : <p className="mt-2 text-sm italic text-mute">Nenhuma.</p>}
     </div>
   );
 }
