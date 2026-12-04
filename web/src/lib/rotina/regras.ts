@@ -140,3 +140,12 @@ export function montarDia(pessoaId: string, dia: string, tarefas: Tarefa[]): Dia
   blocos.sort((a, b) => a.ini - b.ini || a.fim - b.fim);
   return { blocos, fora, substituidos };
 }
+
+// Na rotina diaria so entram atividades de POP de workshop que esta a 7 dias ou menos (do D-7 ao D0). Workshop mais
+// longe (10, 15, 21 dias) nao aparece na rotina; continua visivel no calendario das configuracoes. (gestao, 04/12/2026)
+export const DIAS_ANTES_NA_ROTINA = 7;
+export function naRotinaDoDia(t: Tarefa, dia: string) {
+  const [a, b] = [dia, t.ws.data].map((s) => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); });
+  const faltam = Math.round((b - a) / 86400000);
+  return faltam >= 0 && faltam <= DIAS_ANTES_NA_ROTINA;
+}

@@ -2,7 +2,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Eye, Settings, X } from "lucide-react";
 import {
-  C, SEM_DONO, br, comecaAntesDoMeioDia, donoDoPasso, iso, montarDia, pessoa, tarefasDoDia,
+  C, SEM_DONO, br, comecaAntesDoMeioDia, donoDoPasso, iso, montarDia, naRotinaDoDia, pessoa, tarefasDoDia,
   type Responsaveis, type Tarefa, type Workshop,
 } from "@/lib/rotina/regras";
 import { definirResponsavel, marcarFeito, salvarWorkshop, tirarWorkshop } from "./actions";
@@ -52,7 +52,8 @@ export default function RotinaVendedor(props: Props) {
     gravar(() => definirResponsavel(popId, passoId, pessoaId), () => setResp(antes));
   };
 
-  const tarefas = useMemo(() => tarefasDoDia(dia, workshops, resp), [dia, workshops, resp]);
+  // rotina diaria: so atividades de workshop a 7 dias ou menos (naRotinaDoDia)
+  const tarefas = useMemo(() => tarefasDoDia(dia, workshops, resp).filter((t) => naRotinaDoDia(t, dia)), [dia, workshops, resp]);
   const feito = (pessoaId: string, chave: string) => feitos.has(`${dia}|${pessoaId}|${chave}`);
   const semDono = tarefas.filter((t) => t.dono === SEM_DONO);
 
