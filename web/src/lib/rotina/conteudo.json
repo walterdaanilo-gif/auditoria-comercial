@@ -1,0 +1,640 @@
+{
+ "people": [
+  {
+   "id": "daniel",
+   "nome": "Daniel",
+   "papel": "SDR 1 · topo do funil (Indicações, lead tráfego, lead orgânico)"
+  },
+  {
+   "id": "wyllyanne",
+   "nome": "Wyllyanne",
+   "papel": "SDR 2 · pós-inscrição até Diagnóstico realizado"
+  },
+  {
+   "id": "iriano",
+   "nome": "Iriano",
+   "papel": "Grafia a confirmar (ditado como Ilian/Iriano)"
+  },
+  {
+   "id": "marcelo",
+   "nome": "Marcelo",
+   "papel": "A definir"
+  },
+  {
+   "id": "galego",
+   "nome": "Galego",
+   "papel": "A definir"
+  },
+  {
+   "id": "definir",
+   "nome": "A definir",
+   "papel": "Sem responsável"
+  }
+ ],
+ "pops": [
+  {
+   "id": "EVE001",
+   "code": "WED.EVE.001",
+   "nome": "Preparar a edição do workshop",
+   "resp": "Gerente de Eventos",
+   "quando": "T-21, 9h",
+   "steps": [
+    {
+     "id": 1,
+     "t": "Confirme data, horário e turma na LP e no sistema.",
+     "role": "Marketing",
+     "o": -21,
+     "mata": true,
+     "proof": "link",
+     "when": "T-21",
+     "owner": "definir",
+     "early": false,
+     "why": "Dia da semana e data batendo nos dois lugares."
+    },
+    {
+     "id": 2,
+     "t": "Abra as 30 vagas separando pagante, anfitrião e cupom de convidado.",
+     "role": "Dono do canal de parceiros",
+     "o": -21,
+     "mata": false,
+     "proof": "print",
+     "when": "T-21",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 3,
+     "t": "Reserve a sala, o telão, o fotógrafo e a ASG com data e hora de chegada.",
+     "role": "Produtor do evento",
+     "o": -21,
+     "mata": true,
+     "proof": "comprovantes",
+     "when": "T-21",
+     "owner": "iriano",
+     "early": false,
+     "why": "Reserva sem hora de chegada não é reserva."
+    },
+    {
+     "id": 4,
+     "t": "Escale a equipe do evento: o condutor de palco e 1 consultor comercial.",
+     "role": "Gerente de Eventos",
+     "o": -21,
+     "mata": true,
+     "proof": "escala",
+     "when": "T-21",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 5,
+     "t": "Teste o sistema das dinâmicas ponta a ponta com uma inscrição falsa.",
+     "role": "Tecnologia",
+     "o": -21,
+     "mata": false,
+     "proof": "prints",
+     "when": "T-21",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 6,
+     "t": "Rode a régua anti-falta (POP 10, WED.COM.010).",
+     "role": "SDR de confirmação",
+     "o": -21,
+     "mata": false,
+     "proof": "painel de confirmação",
+     "when": "T-21",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 7,
+     "t": "Avise a encarregada da limpeza do Grupo SB: data, horário do evento e horário de chegada do coffee.",
+     "role": "Produtor do evento",
+     "o": -1,
+     "mata": false,
+     "proof": "mensagem à encarregada",
+     "when": "T-1",
+     "owner": "definir",
+     "early": true,
+     "why": ""
+    },
+    {
+     "id": 8,
+     "t": "Monte e teste a sala (POP 02, WED.EVE.002): no D0, ou no T-1 se o evento começar antes das 12h.",
+     "role": "Produtor do evento",
+     "o": 0,
+     "mata": false,
+     "proof": "painel da montagem",
+     "when": "D0 / T-1",
+     "owner": "wyllyanne",
+     "early": true,
+     "why": ""
+    },
+    {
+     "id": 9,
+     "t": "Peça o coffee ao fornecedor: quantidade de pessoas e confirmação do pedido.",
+     "role": "Produtor do evento",
+     "o": 0,
+     "mata": false,
+     "proof": "confirmação do fornecedor",
+     "when": "D0 de manhã",
+     "owner": "definir",
+     "early": true,
+     "why": "Quantidade = confirmados do D-1 + 2 (até 15) ou + 3 (16 ou mais). Equipe não entra."
+    }
+   ],
+   "erra": [
+    "Fornecedor cai até o T-3: acionar o plano B; sem plano B, avisar o Dono do processo no mesmo dia.",
+    "Coffee sem confirmação em 15 min no D0: ligar; se não atender, fornecedor B (Márcia); registrar a exceção."
+   ]
+  },
+  {
+   "id": "EVE002",
+   "code": "WED.EVE.002",
+   "nome": "Montar e testar a sala",
+   "resp": "Produtor do evento",
+   "quando": "D0 de manhã (T-1 se o evento começar antes das 12h)",
+   "steps": [
+    {
+     "id": 1,
+     "t": "Tire os adesivos da edição anterior e limpe as plaquinhas.",
+     "role": "Produtor do evento",
+     "o": 0,
+     "mata": false,
+     "proof": "foto das plaquinhas limpas",
+     "when": "D0 manhã",
+     "owner": "wyllyanne",
+     "early": true,
+     "why": "5 min por plaquinha, divida entre 2 pessoas."
+    },
+    {
+     "id": 2,
+     "t": "Monte o layout (palco baixo, 4 fileiras de 6 de frente para o telão, 2 blocos de 3 na diagonal; prender ou reduzir capas das cadeiras).",
+     "role": "Produtor do evento",
+     "o": 0,
+     "mata": true,
+     "proof": "foto de frente e de trás",
+     "when": "até 3h antes",
+     "owner": "wyllyanne",
+     "early": true,
+     "why": "Corredor atrás de cada fileira. No POP o layout está como \"A definir\"; o checklist já traz o desenho."
+    },
+    {
+     "id": 3,
+     "t": "Instale 1 régua de tomadas por fileira e teste cada tomada com um carregador.",
+     "role": "Técnico de som e telão",
+     "o": 0,
+     "mata": true,
+     "proof": "foto",
+     "when": "até 3h antes",
+     "owner": "wyllyanne",
+     "early": true,
+     "why": ""
+    },
+    {
+     "id": 4,
+     "t": "Teste o telão sentado na última cadeira de cada fileira.",
+     "role": "Técnico de som e telão",
+     "o": 0,
+     "mata": true,
+     "proof": "foto do slide lido",
+     "when": "até 3h antes",
+     "owner": "wyllyanne",
+     "early": true,
+     "why": "Leia o menor texto do slide de teste."
+    },
+    {
+     "id": 5,
+     "t": "Teste os 2 microfones gravando da última fileira e coloque para carregar.",
+     "role": "Técnico de som e telão",
+     "o": 0,
+     "mata": true,
+     "proof": "vídeo de 15 s",
+     "when": "até 3h antes",
+     "owner": "wyllyanne",
+     "early": true,
+     "why": "Sem eco e sem microfonia."
+    },
+    {
+     "id": 6,
+     "t": "Meça a internet no meio da sala (200 Mbps ou mais) e ligue o roteador 4G de reserva.",
+     "role": "Técnico de som e telão",
+     "o": 0,
+     "mata": true,
+     "proof": "print",
+     "when": "até 3h antes",
+     "owner": "wyllyanne",
+     "early": true,
+     "why": ""
+    },
+    {
+     "id": 7,
+     "t": "Programe a luz cênica nas cores do manual da Weevo.",
+     "role": "Técnico de som e telão",
+     "o": 0,
+     "mata": false,
+     "proof": "foto",
+     "when": "até 3h antes",
+     "owner": "wyllyanne",
+     "early": true,
+     "why": ""
+    },
+    {
+     "id": 8,
+     "t": "Posicione o letreiro de foto e teste com um celular.",
+     "role": "Marketing",
+     "o": 0,
+     "mata": false,
+     "proof": "foto",
+     "when": "até 3h antes",
+     "owner": "wyllyanne",
+     "early": true,
+     "why": "POP: lateral esquerda, canto traseiro. Checklist: perto do telão. Definir qual vale."
+    },
+    {
+     "id": 9,
+     "t": "Cole os nomes dos confirmados nas plaquinhas e coloque cada uma na mesa da pessoa (2 em branco de reserva).",
+     "role": "Produtor do evento",
+     "o": 0,
+     "mata": false,
+     "proof": "foto de cada fileira",
+     "when": "até o go/no-go (2h antes)",
+     "owner": "wyllyanne",
+     "early": true,
+     "why": "Use a lista da SDR (D-1, 16h)."
+    },
+    {
+     "id": 10,
+     "t": "Peça à Gerente de Eventos a conferência dos itens que matam.",
+     "role": "Produtor do evento",
+     "o": 0,
+     "mata": false,
+     "proof": "conferência no painel",
+     "when": "go/no-go (2h antes)",
+     "owner": "wyllyanne",
+     "early": true,
+     "why": "Quem montou não confere."
+    },
+    {
+     "id": 11,
+     "t": "Confira se o coffee break chegou até 1h antes do início, na quantidade pedida.",
+     "role": "Produtor do evento",
+     "o": 0,
+     "mata": false,
+     "proof": "foto do coffee na copa",
+     "when": "1h antes",
+     "owner": "wyllyanne",
+     "early": true,
+     "why": ""
+    }
+   ],
+   "erra": [
+    "Som com eco: tecidos e painéis nas paredes laterais e baixar o grave; se persistir, avisar o Dono do processo.",
+    "Coffee não chega até 1h antes: ligar ao fornecedor; se não chegar até a recepção abrir, avisar a Gerente de Eventos e registrar a exceção."
+   ]
+  },
+  {
+   "id": "COM010",
+   "code": "WED.COM.010",
+   "nome": "Confirmar presença e reduzir faltas (POP 10)",
+   "resp": "SDR de confirmação",
+   "quando": "Cada inscrição + D-3, D-2, D-1, D0",
+   "steps": [
+    {
+     "id": 1,
+     "t": "Em até 1h da inscrição, mande no privado a confirmação: boas-vindas, data, horário, endereço e pedido de resposta CONFIRMADO.",
+     "role": "SDR de confirmação",
+     "o": null,
+     "mata": true,
+     "proof": "envio registrado no CRM",
+     "when": "cada inscrição (até 1h)",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": "Enviar do número da SDR dona do card, nunca da API oficial.",
+     "range": [
+      -7,
+      0
+     ]
+    },
+    {
+     "id": 2,
+     "t": "D-3, 10h: confirmação a todos os inscritos, pedindo a resposta CONFIRMADO.",
+     "role": "SDR de confirmação",
+     "o": -3,
+     "mata": true,
+     "proof": "envios registrados no CRM",
+     "when": "D-3 10h",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 3,
+     "t": "D-2, 10h: lembrete com data, horário, endereço, Maps, estacionamento e foto da fachada.",
+     "role": "SDR de confirmação",
+     "o": -2,
+     "mata": false,
+     "proof": "envio",
+     "when": "D-2 10h",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 4,
+     "t": "D-1, 10h: lembrete de amanhã: horário, recepção às 15h com café e notebook carregado.",
+     "role": "SDR de confirmação",
+     "o": -1,
+     "mata": false,
+     "proof": "envio",
+     "when": "D-1 10h",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 5,
+     "t": "D-1 até 16h: ligue para quem não respondeu CONFIRMADO (script de 2 min) e registre: confirmado, remarcou ou não atende.",
+     "role": "SDR de confirmação",
+     "o": -1,
+     "mata": true,
+     "proof": "registro de ligações",
+     "when": "D-1 até 16h",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 6,
+     "t": "D-1 até 16h: entregue a lista de inscritos, com quem confirmou marcado, ao Produtor do evento.",
+     "role": "SDR de confirmação",
+     "o": -1,
+     "mata": true,
+     "proof": "print do envio",
+     "when": "D-1 até 16h",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": "É com essa lista que a sala recebe as plaquinhas com nome."
+    },
+    {
+     "id": 7,
+     "t": "D0, 10h: lembrete com confirmação (\"hoje é o dia, você vem?\") e registre a resposta no CRM.",
+     "role": "SDR de confirmação",
+     "o": 0,
+     "mata": true,
+     "proof": "respostas registradas no CRM",
+     "when": "D0 10h (8h se o evento for entre 12h e 14h)",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": "Evento antes das 12h: enviar no D-1."
+    },
+    {
+     "id": 8,
+     "t": "Remarcação: quem não confirmou remarca quantas vezes quiser; quem confirmou e faltou volta até 3 vezes, com justificativa no CRM. Libere a vaga para a lista de espera.",
+     "role": "SDR de confirmação",
+     "o": null,
+     "mata": true,
+     "proof": "CRM e lista de espera atualizados",
+     "when": "quando houver pedido",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": "Regra do Raí. Nunca cobrar multa.",
+     "range": [
+      -7,
+      0
+     ]
+    }
+   ],
+   "erra": [
+    "Menos de 80% responderam CONFIRMADO até o fim do D-1: ligar no mesmo dia para cada um que falta; abaixo de 24 confirmados, avisar a Gerente de Eventos para acionar a lista de espera.",
+    "Número da SDR caiu ou foi bloqueado: outra SDR assume os envios pelo próprio número; registrar a exceção."
+   ]
+  }
+ ],
+ "routines": {
+  "daniel": [
+   [
+    "08:30 – 09:00",
+    "Abertura",
+    "Responder o que chegou fora do expediente (tráfego, orgânico, respostas no número oficial). Conferir alertas e tarefas vencidas do dia."
+   ],
+   [
+    "09:00 – 09:20",
+    "Daily comercial",
+    "Reunião diária do comercial. Leads que chegarem nesse intervalo são respondidos assim que ela acabar."
+   ],
+   [
+    "09:20 – 10:00",
+    "Indicações",
+    "Mandar mensagem a todas as indicações do workshop do dia anterior até as 10:00. A automação do presente sai às 09:30; o contato pessoal, citando quem indicou, vem em seguida."
+   ],
+   [
+    "10:00 – 11:00",
+    "Lead tráfego",
+    "Entrar em contato com os leads de tráfego que ainda não tiveram conversa: ligação e mensagem personalizada."
+   ],
+   [
+    "11:00 – 12:00",
+    "Follow-ups atrasados",
+    "Zerar a fila de Lead Novo, Interessado no Workshop e Formulário abandonado, do mais antigo para o mais recente. Cada contato sai com próximo passo e data."
+   ],
+   [
+    "14:00 – 15:30",
+    "Lead tráfego / indicações",
+    "Segunda rodada: leads de tráfego e indicações sem resposta da manhã e os que entraram desde então. Sem interesse: Perdido com motivo."
+   ],
+   [
+    "15:30 – 17:00",
+    "Passagem de bastão",
+    "Conferir cada Inscrito do dia: valor total (cortesia é R$ 0, vazio não vale), empresa, data, SDR e porta de entrada, e o campo SDR 2 preenchido."
+   ],
+   [
+    "17:00 – 18:00",
+    "Fechamento",
+    "Nenhum card sem próximo passo com data, nenhum follow-up vencido, nenhum lead sem resposta. Enviar o painel do dia."
+   ]
+  ],
+  "wyllyanne": [
+   [
+    "08:30 – 09:00",
+    "Abertura",
+    "Ver respostas de CONFIRMO, alertas de lead sem resposta e a agenda do dia: workshop e diagnósticos de hoje e amanhã."
+   ],
+   [
+    "09:00 – 09:20",
+    "Daily comercial",
+    "Reunião diária do comercial. Levar a agenda do dia e os no-shows do dia anterior."
+   ],
+   [
+    "09:20 – 10:30",
+    "Confirmação de presença",
+    "Confirmar quem vem ao próximo workshop (POP 10), com reforço na véspera. Quem não respondeu recebe ligação. Quem pediu remarcar vai para Workshop reagendado, com nova data."
+   ],
+   [
+    "10:00",
+    "No-show do workshop",
+    "A mensagem automática de quem faltou sai agora. Responder quem justificou e remarcar (até 3 vezes). 4º no-show ou sem justificativa: Perdido e despedida."
+   ],
+   [
+    "10:30 – 12:00",
+    "Agendar diagnóstico",
+    "Quem veio ao workshop e ainda não tem diagnóstico marcado: agendar."
+   ],
+   [
+    "14:00 – 15:30",
+    "Diagnóstico: confirmar e no-show",
+    "Confirmar presença de quem tem diagnóstico nos próximos dias. Quem faltou: contato no mesmo dia e reagendar (até 3 vezes)."
+   ],
+   [
+    "15:30 – 17:00",
+    "Acompanhar diagnósticos do dia",
+    "Conferir se cada diagnóstico aconteceu. Antes de marcar Diagnóstico realizado, preencher o valor total."
+   ],
+   [
+    "17:00 – 18:00",
+    "Fechamento",
+    "Nenhum follow-up vencido, nenhum card sem próximo passo com data, no-show do dia tratado. Enviar o painel do dia."
+   ]
+  ]
+ },
+ "rules": [
+  [
+   "Lead tráfego novo (o CRM abre o chat em Lead Novo)",
+   "Daniel",
+   "5 min",
+   "Sim"
+  ],
+  [
+   "Lead respondeu no número oficial (alerta automático)",
+   "Daniel",
+   "5 min",
+   "Sim"
+  ],
+  [
+   "Lead orgânico novo",
+   "Daniel",
+   "5 min",
+   "Sim"
+  ],
+  [
+   "Indicação respondeu à mensagem do presente (09:30)",
+   "Daniel",
+   "5 min",
+   "Sim"
+  ],
+  [
+   "Indicação nova: contato pessoal citando quem indicou",
+   "Daniel",
+   "Até as 10:00 do dia seguinte ao workshop",
+   "Não, entra no bloco de indicações"
+  ],
+  [
+   "Formulário abandonado ou Interessado sem pagar",
+   "Daniel",
+   "No mesmo dia",
+   "Não, entra no bloco de follow-up"
+  ],
+  [
+   "Pediu para remarcar workshop ou diagnóstico",
+   "Wyllyanne",
+   "5 min",
+   "Sim: cancela as mensagens agendadas e grava a nova data"
+  ],
+  [
+   "Respondeu com dúvida sobre a presença",
+   "Wyllyanne",
+   "5 min",
+   "Sim"
+  ],
+  [
+   "Respondeu só CONFIRMO",
+   "Wyllyanne",
+   "Até o fim do bloco de confirmação",
+   "Não: marca CONFIRMOU no CRM"
+  ],
+  [
+   "No-show de workshop ou diagnóstico: lead respondeu",
+   "Wyllyanne",
+   "5 min",
+   "Sim"
+  ],
+  [
+   "No-show sem resposta",
+   "Wyllyanne",
+   "Liga no mesmo dia",
+   "Não, entra no bloco de no-show"
+  ],
+  [
+   "Chegou fora do expediente (08:30 às 18:00)",
+   "Dono da etapa",
+   "Primeira coisa do dia, por ordem de chegada",
+   "–"
+  ]
+ ],
+ "quente": [
+  "Resposta rápida com algo útil e uma pergunta fácil; o robô se apresenta como assistente virtual e uma pessoa assume (R1).",
+  "Primeiro dia com vários toques: ligação e mensagem personalizada (R2). Ligação de verdade, respeitando o não (R12).",
+  "Mensagem curta, pelo nome, com uma ideia e uma pergunta principal (R7, R8, R9).",
+  "Toques seguintes leves e com novidade; nada de \"conseguiu ver?\" (R3).",
+  "Toda conversa termina com próximo passo com dia e hora, registrado no card (R15).",
+  "Motivo para decidir agora só com fato verificável: nada de \"últimas vagas\" ou \"só hoje\" (R16).",
+  "Cumprir cada promessa pequena; se o workshop não serve ao lead, dizer (R18).",
+  "Perdido entra na esteira mensal só com novidade; quem pediu para parar sai de todos os contatos diretos (R17)."
+ ],
+ "followups": [
+  "Ordem para zerar a fila: 1) lead que respondeu e ficou sem retorno; 2) quem está mais perto do evento; 3) o resto, do mais antigo ao mais recente.",
+  "Cadência sem resposta: dia 1 com vários toques; depois toques leves alternando ligação e mensagem; depois mais espaçados. Teto proposto: 6 toques em 14 dias (a confirmar), com despedida honesta e Perdido com motivo.",
+  "Follow-up que não foi feito passa para o primeiro bloco do dia seguinte. Card com 3 dias ou mais de atraso aparece no painel do gestor."
+ ],
+ "indic": [
+  [
+   "Tempo até a primeira resposta humana e respostas dentro do prazo",
+   "Todas",
+   "Todas"
+  ],
+  [
+   "Follow-ups atrasados no fim do dia",
+   "0",
+   "0"
+  ],
+  [
+   "Cards com próximo passo e data",
+   "100%",
+   "100%"
+  ],
+  [
+   "Inscritos completos, com SDR 2 preenchido",
+   "100%",
+   "–"
+  ],
+  [
+   "Confirmação de presença no workshop",
+   "–",
+   "% dos inscritos"
+  ],
+  [
+   "No-shows tratados no dia",
+   "–",
+   "100%"
+  ],
+  [
+   "Diagnósticos realizados com valor total",
+   "–",
+   "100%"
+  ]
+ ],
+ "gaps": [
+  "Câmera da sala: o checklist manda conferir que ela grava; o POP 02 não tem esse passo, e a auditoria WED.GES.017 depende da gravação.",
+  "Layout: o POP 02 diz \"A definir\"; o checklist já traz o desenho (palco baixo, 4 fileiras de 6, 2 blocos de 3 na diagonal, capas das cadeiras presas).",
+  "Véspera: o checklist avisa o fornecedor do coffee que haverá evento (com horário de chegada); o POP 01 só pede o coffee no D0.",
+  "Letreiro de foto: POP 02 diz lateral esquerda, canto traseiro; o checklist diz perto do telão. Definir um só.",
+  "Microfones: POP 02 manda carregar; checklist manda trocar as pilhas. Definir qual o equipamento.",
+  "Contatos de fornecedores e da encarregada da limpeza estão só no checklist; o POP aponta para a lista de fornecedores.",
+  "Contas de horário (sala pronta 3h antes, go/no-go 2h, coffee 1h) e quantidade do coffee estão no checklist como calculadora; no POP estão em texto."
+ ]
+}
