@@ -274,7 +274,7 @@
      "proof": "foto do coffee na copa",
      "when": "1h antes",
      "owner": "wyllyanne",
-     "early": true,
+     "early": false,
      "why": ""
     }
    ],
