@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, ChevronsLeft, ChevronsRight, MessagesSquare, Phone, Receipt, Settings, Target, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, ChevronsLeft, ChevronsRight, ClipboardList, MessagesSquare, Phone, Receipt, Settings, Target, Users, type LucideIcon } from "lucide-react";
 import type { Papel } from "@/lib/types";
 import Marca from "./Marca";
 
@@ -14,6 +14,7 @@ export function itensMenu(papel: Papel, funcao?: string): Item[] {
     ...(papel !== "vendedor" || funcao === "closer" ? [{ href: "/closer", texto: "Closer", icone: Target }] : []),
     { href: "/conversas", texto: "Conversas", icone: MessagesSquare },
     { href: "/ligacoes", texto: "Ligações", icone: Phone },
+    { href: "/rotina", texto: "Rotina vendedor", icone: ClipboardList },
     // Usuarios agora inclui a conexao de WhatsApp de cada pessoa; o Roteiro fica em Configuracoes; Resultados = vendas
     ...(papel !== "vendedor" ? [{ href: "/resultados", texto: "Resultados", icone: Receipt }, { href: "/admin/usuarios", texto: "Usuários", icone: Users }, { href: "/configuracoes", texto: "Configurações", icone: Settings }] : []),
   ];
