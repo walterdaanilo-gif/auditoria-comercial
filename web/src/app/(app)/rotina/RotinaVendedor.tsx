@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
-import { ChevronLeft, ChevronRight, Eye, Settings, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Eye, Settings, X } from "lucide-react";
 import {
   C, SEM_DONO, br, comecaAntesDoMeioDia, donoDoPasso, iso, montarDia, pessoa, tarefasDoDia,
   type Responsaveis, type Tarefa, type Workshop,
@@ -172,6 +172,8 @@ function Coluna({ pessoaId, rotulo, dia, tarefas, feito, marcar }: { pessoaId: s
   const caixas = [...blocos.filter((b) => b.chave).map((b) => b.chave!), ...tarefas.map((t) => t.chave)];
   const ok = caixas.filter(feito).length, total = caixas.length;
   const pct = total ? Math.round((ok / total) * 100) : 0;
+  const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
+  const alternar = (id: string) => setAbertos((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   return (
     <div className="card">
       <div className="label">{rotulo}</div>
@@ -186,16 +188,28 @@ function Coluna({ pessoaId, rotulo, dia, tarefas, feito, marcar }: { pessoaId: s
           <>
             <span className={`font-mono text-xs font-semibold ${b.pop ? "text-warn" : "text-brand"}`}>{b.hora}</span> <b>{b.nome}</b>
             {b.pop && <span className="chip ml-2 border-warn text-warn">POP</span>}
-            {b.subs.length > 0 && <span className="chip ml-2 border-warn text-warn">{b.subs.filter((t) => feito(t.chave)).length}/{b.subs.length} do workshop</span>}
             <div className="text-sm text-mute">{b.oque}</div>
           </>
         );
+        const id = b.chave ?? b.nome, aberto = abertos.has(id);
+        const feitas = b.subs.filter((t) => feito(t.chave)).length;
         return (
-          <div key={b.chave ?? b.nome} className="border-t border-line first:border-t-0">
+          <div key={id} className="border-t border-line first:border-t-0">
             {b.chave ? <Caixa on={feito(b.chave)} onChange={(v) => marcar(b.chave!, v)}>{cab}</Caixa> : <div className="py-3">{cab}</div>}
             {b.subs.length > 0 && (
-              <div className="mb-3 ml-8 border-l-2 border-warn/40 pl-3">
-                {b.subs.map((t) => <Subtarefa key={t.chave} t={t} feito={feito} marcar={marcar} />)}
+              <div className="mb-3 ml-8">
+                {/* atividades do bloco recolhidas por padrao: so o nome da macroetapa e quantas atividades tem */}
+                <button type="button" onClick={() => alternar(id)} aria-expanded={aberto}
+                  className="flex items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/5 px-2.5 py-1 text-xs font-semibold text-warn hover:bg-warn/10">
+                  {aberto ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  {b.subs.length} {b.subs.length === 1 ? "atividade" : "atividades"} · {feitas} {feitas === 1 ? "feita" : "feitas"}
+                  <span className="font-normal text-mute">({aberto ? "esconder" : "ver"})</span>
+                </button>
+                {aberto && (
+                  <div className="mt-1 border-l-2 border-warn/40 pl-3">
+                    {b.subs.map((t) => <Subtarefa key={t.chave} t={t} feito={feito} marcar={marcar} />)}
+                  </div>
+                )}
               </div>
             )}
           </div>
