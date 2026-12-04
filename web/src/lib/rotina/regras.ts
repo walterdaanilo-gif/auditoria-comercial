@@ -78,8 +78,10 @@ export const blocoDoPasso = (t: Tarefa): string | null => BLOCO_DO_PASSO[`${t.po
 
 // Macroetapas dos POPs. janela(A) = [inicio, fim] em minutos do dia, a partir da ancora A: o horario de inicio do
 // workshop quando a tarefa cai no proprio dia (D0), ou 18:00 quando o evento e antes das 12h e a tarefa anda para a vespera.
-type Macro = { nome: string; oque: string; janela: (A: number) => [number, number] };
+type Macro = { nome: string; oque: string | ((ws: Workshop) => string); janela: (A: number) => [number, number] };
 const MACROS: Record<string, Macro> = {
+  // pedido do coffee: no D0 de manha (evento a partir das 12h) ou na vespera (evento antes das 12h); chega 1h antes do inicio
+  pedidoCoffee: { nome: "Pedido do coffee", oque: (ws) => `Pedir ao fornecedor o coffee para chegar às ${paraHora(paraMin(ws.hora) - 60)} do dia ${br(ws.data)}, 1h antes do workshop das ${ws.hora}.`, janela: (A) => [A - 330, A - 315] },
   montagem: { nome: "Montagem da sala do workshop", oque: "Sala pronta até 3h antes do início (POP 02).", janela: (A) => [A - 330, A - 180] },
   plaquinhas: { nome: "Plaquinhas e go/no-go", oque: "Nomes nas mesas e conferência dos itens que matam até 2h antes.", janela: (A) => [A - 180, A - 120] },
   coffee: { nome: "Coffee servido", oque: "Coffee na copa até 1h antes, quando a recepção abre.", janela: (A) => [A - 60, A] },
@@ -87,7 +89,7 @@ const MACROS: Record<string, Macro> = {
 // passo de POP -> macroetapa
 const MACRO_DO_PASSO: Record<string, string> = {
   "EVE002:1": "montagem", "EVE002:2": "montagem", "EVE002:3": "montagem", "EVE002:4": "montagem", "EVE002:5": "montagem",
-  "EVE002:6": "montagem", "EVE002:7": "montagem", "EVE002:8": "montagem", "EVE001:8": "montagem", "EVE001:9": "montagem",
+  "EVE002:6": "montagem", "EVE002:7": "montagem", "EVE002:8": "montagem", "EVE001:8": "montagem", "EVE001:9": "pedidoCoffee",
   "EVE002:9": "plaquinhas", "EVE002:10": "plaquinhas",
   "EVE002:11": "coffee",
 };
@@ -117,7 +119,7 @@ export function montarDia(pessoaId: string, dia: string, tarefas: Tarefa[]): Dia
     if (!macros.has(k)) {
       const A = dia === t.ws.data ? paraMin(t.ws.hora) : 18 * 60;
       const [ini, fim] = MACROS[k].janela(A);
-      macros.set(k, { chave: null, hora: `${paraHora(ini)} – ${paraHora(fim)}`, nome: MACROS[k].nome, oque: `${MACROS[k].oque} Workshop de ${br(t.ws.data)} às ${t.ws.hora}.`, ini, fim, pop: true, subs: [] });
+      macros.set(k, { chave: null, hora: `${paraHora(ini)} – ${paraHora(fim)}`, nome: MACROS[k].nome, oque: (() => { const o = MACROS[k].oque; return typeof o === "function" ? o(t.ws) : `${o} Workshop de ${br(t.ws.data)} às ${t.ws.hora}.`; })(), ini, fim, pop: true, subs: [] });
     }
     macros.get(k)!.subs.push(t);
   }
