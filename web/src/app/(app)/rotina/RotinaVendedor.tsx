@@ -1,8 +1,8 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
-import { ChevronLeft, ChevronRight, Eye, Settings, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Eye, Settings, X } from "lucide-react";
 import {
-  C, SEM_DONO, blocoDoPasso, br, comecaAntesDoMeioDia, donoDoPasso, iso, pessoa, tarefasDoDia,
+  C, SEM_DONO, br, comecaAntesDoMeioDia, donoDoPasso, iso, montarDia, naRotinaDoDia, pessoa, tarefasDoDia,
   type Responsaveis, type Tarefa, type Workshop,
 } from "@/lib/rotina/regras";
 import { definirResponsavel, marcarFeito, salvarWorkshop, tirarWorkshop } from "./actions";
@@ -52,7 +52,8 @@ export default function RotinaVendedor(props: Props) {
     gravar(() => definirResponsavel(popId, passoId, pessoaId), () => setResp(antes));
   };
 
-  const tarefas = useMemo(() => tarefasDoDia(dia, workshops, resp), [dia, workshops, resp]);
+  // rotina diaria: so atividades de workshop a 7 dias ou menos (naRotinaDoDia)
+  const tarefas = useMemo(() => tarefasDoDia(dia, workshops, resp).filter((t) => naRotinaDoDia(t, dia)), [dia, workshops, resp]);
   const feito = (pessoaId: string, chave: string) => feitos.has(`${dia}|${pessoaId}|${chave}`);
   const semDono = tarefas.filter((t) => t.dono === SEM_DONO);
 
@@ -81,7 +82,7 @@ export default function RotinaVendedor(props: Props) {
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         {COLUNAS.map(([id, rotulo]) => (
-          <Coluna key={id} pessoaId={id} rotulo={rotulo} tarefas={tarefas.filter((t) => t.dono === id)} feito={(c) => feito(id, c)} marcar={(c, v) => marcar(id, c, v)} />
+          <Coluna key={id} pessoaId={id} rotulo={rotulo} dia={dia} tarefas={tarefas.filter((t) => t.dono === id)} feito={(c) => feito(id, c)} marcar={(c, v) => marcar(id, c, v)} />
         ))}
       </div>
 
@@ -150,13 +151,30 @@ function ListaTarefas({ tarefas, feito, marcar }: { tarefas: Tarefa[]; feito: (c
   })}</>;
 }
 
-function Coluna({ pessoaId, rotulo, tarefas, feito, marcar }: { pessoaId: string; rotulo: string; tarefas: Tarefa[]; feito: (c: string) => boolean; marcar: (c: string, v: boolean) => void }) {
-  const p = pessoa(pessoaId), rotina = C.routines[pessoaId] ?? [];
-  const total = rotina.length + tarefas.length;
-  const ok = rotina.filter((_, i) => feito(`r${i}`)).length + tarefas.filter((t) => feito(t.chave)).length;
+function Subtarefa({ t, feito, marcar }: { t: Tarefa; feito: (c: string) => boolean; marcar: (c: string, v: boolean) => void }) {
+  return (
+    <Caixa on={feito(t.chave)} onChange={(v) => marcar(t.chave, v)}>
+      <div className="text-sm">{t.passo.t}</div>
+      <div className="mt-1 flex flex-wrap gap-1">
+        <span className="chip border-line text-mute">{t.pop.code} · workshop {br(t.ws.data)}</span>
+        <span className="chip border-line text-mute">{t.passo.when}</span>
+        {t.passo.mata && <Mata />}
+        {t.passo.proof && <span className="chip border-line text-mute">prova: {t.passo.proof}</span>}
+      </div>
+      {t.passo.why && <div className="mt-1 text-xs text-mute">{t.passo.why}</div>}
+    </Caixa>
+  );
+}
+
+// Dia da pessoa montado pelos POPs (montarDia): macroetapas de POP primeiro, rotina padrao nos horarios livres
+function Coluna({ pessoaId, rotulo, dia, tarefas, feito, marcar }: { pessoaId: string; rotulo: string; dia: string; tarefas: Tarefa[]; feito: (c: string) => boolean; marcar: (c: string, v: boolean) => void }) {
+  const p = pessoa(pessoaId);
+  const { blocos, fora, substituidos } = montarDia(pessoaId, dia, tarefas);
+  const caixas = [...blocos.filter((b) => b.chave).map((b) => b.chave!), ...tarefas.map((t) => t.chave)];
+  const ok = caixas.filter(feito).length, total = caixas.length;
   const pct = total ? Math.round((ok / total) * 100) : 0;
-  const blocos = new Set(rotina.map(([, b]) => b));
-  const fora = tarefas.filter((t) => { const b = blocoDoPasso(t); return !b || !blocos.has(b); });
+  const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
+  const alternar = (id: string) => setAbertos((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   return (
     <div className="card">
       <div className="label">{rotulo}</div>
@@ -166,35 +184,42 @@ function Coluna({ pessoaId, rotulo, tarefas, feito, marcar }: { pessoaId: string
       <div className="mt-1 h-2 overflow-hidden rounded-full bg-track"><div className="h-full bg-ok" style={{ width: `${pct}%` }} /></div>
 
       <h3 className="mt-5 text-sm font-bold uppercase tracking-wider text-mute">Rotina do dia</h3>
-      {rotina.map(([hora, bloco, oque], i) => {
-        // passos de POP que caem hoje e pertencem a este bloco viram subtarefas dele (ver BLOCO_DO_PASSO)
-        const subs = tarefas.filter((t) => blocoDoPasso(t) === bloco);
+      {blocos.map((b) => {
+        const cab = (
+          <>
+            <span className={`font-mono text-xs font-semibold ${b.pop ? "text-warn" : "text-brand"}`}>{b.hora}</span> <b>{b.nome}</b>
+            {b.pop && <span className="chip ml-2 border-warn text-warn">POP</span>}
+            <div className="text-sm text-mute">{b.oque}</div>
+          </>
+        );
+        const id = b.chave ?? b.nome, aberto = abertos.has(id);
+        const feitas = b.subs.filter((t) => feito(t.chave)).length;
         return (
-          <div key={i} className="border-t border-line first:border-t-0">
-            <Caixa on={feito(`r${i}`)} onChange={(v) => marcar(`r${i}`, v)}>
-              <span className="font-mono text-xs font-semibold text-brand">{hora}</span> <b>{bloco}</b>
-              {subs.length > 0 && <span className="chip ml-2 border-warn text-warn">{subs.filter((t) => feito(t.chave)).length}/{subs.length} do workshop</span>}
-              <div className="text-sm text-mute">{oque}</div>
-            </Caixa>
-            {subs.length > 0 && (
-              <div className="mb-3 ml-8 border-l-2 border-warn/40 pl-3">
-                {subs.map((t) => (
-                  <Caixa key={t.chave} on={feito(t.chave)} onChange={(v) => marcar(t.chave, v)}>
-                    <div className="text-sm">{t.passo.t}</div>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      <span className="chip border-line text-mute">{t.pop.code} · workshop {br(t.ws.data)}</span>
-                      <span className="chip border-line text-mute">{t.passo.when}</span>
-                      {t.passo.mata && <Mata />}
-                      {t.passo.proof && <span className="chip border-line text-mute">prova: {t.passo.proof}</span>}
-                    </div>
-                    {t.passo.why && <div className="mt-1 text-xs text-mute">{t.passo.why}</div>}
-                  </Caixa>
-                ))}
+          <div key={id} className="border-t border-line first:border-t-0">
+            {b.chave ? <Caixa on={feito(b.chave)} onChange={(v) => marcar(b.chave!, v)}>{cab}</Caixa> : <div className="py-3">{cab}</div>}
+            {b.subs.length > 0 && (
+              <div className="mb-3 ml-8">
+                {/* atividades do bloco recolhidas por padrao: so o nome da macroetapa e quantas atividades tem */}
+                <button type="button" onClick={() => alternar(id)} aria-expanded={aberto}
+                  className="flex items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/5 px-2.5 py-1 text-xs font-semibold text-warn hover:bg-warn/10">
+                  {aberto ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  {b.subs.length} {b.subs.length === 1 ? "atividade" : "atividades"} · {feitas} {feitas === 1 ? "feita" : "feitas"}
+                  <span className="font-normal text-mute">({aberto ? "esconder" : "ver"})</span>
+                </button>
+                {aberto && (
+                  <div className="mt-1 border-l-2 border-warn/40 pl-3">
+                    {b.subs.map((t) => <Subtarefa key={t.chave} t={t} feito={feito} marcar={marcar} />)}
+                  </div>
+                )}
               </div>
             )}
           </div>
         );
       })}
+
+      {substituidos.length > 0 && (
+        <p className="mt-3 text-xs text-mute">Fora da rotina hoje por causa do workshop: {substituidos.map((s) => `${s.nome} (${s.hora}, cede para ${s.por})`).join("; ")}.</p>
+      )}
 
       <h3 className="mt-5 text-sm font-bold uppercase tracking-wider text-mute">Outras tarefas de POP do dia</h3>
       {fora.length ? <ListaTarefas tarefas={fora} feito={feito} marcar={marcar} /> : <p className="mt-2 text-sm italic text-mute">Nenhuma.</p>}
