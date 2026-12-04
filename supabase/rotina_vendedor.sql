@@ -1,7 +1,8 @@
 -- Aba "Rotina vendedor" (SDR): estado compartilhado da tela. Rodar uma vez no SQL Editor do Supabase.
 -- O conteudo fixo (pessoas, POPs, rotinas, regras) fica no repositorio (web/src/lib/rotina/conteudo.json); aqui so o que muda.
 -- pessoa_id e pop_id sao os ids do conteudo.json (ex.: 'wyllyanne', 'EVE001'), nao ids de profiles.
--- Acesso: qualquer pessoa logada da empresa aberta le e grava (mesmo padrao org_id = org_atual() das outras tabelas).
+-- Acesso (sempre na empresa aberta, org_id = org_atual()): todos os logados leem as tres tabelas e marcam as caixas
+-- (rotina_tarefas_feitas); workshops e responsaveis so gestor e administrador alteram (eh_gestor()), o SDR so consulta.
 -- Para desfazer: drop table public.rotina_tarefas_feitas, public.rotina_responsaveis, public.rotina_workshops;
 
 -- Dias de workshop (compartilhado). Um workshop por dia por empresa.
@@ -56,10 +57,17 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
-drop policy if exists rotina_workshops_insert on public.rotina_workshops;
-create policy rotina_workshops_insert on public.rotina_workshops for insert to authenticated with check (org_id = public.org_atual());
-drop policy if exists rotina_responsaveis_insert on public.rotina_responsaveis;
-create policy rotina_responsaveis_insert on public.rotina_responsaveis for insert to authenticated with check (org_id = public.org_atual());
+-- Configuracoes (workshops e responsaveis): gravar, trocar e apagar so gestor e administrador
+do $$ declare t text; begin
+  foreach t in array array['rotina_workshops','rotina_responsaveis'] loop
+    execute format('drop policy if exists %I on public.%I', t || '_insert', t);
+    execute format('create policy %I on public.%I for insert to authenticated with check (public.eh_gestor() and org_id = public.org_atual())', t || '_insert', t);
+    execute format('drop policy if exists %I on public.%I', t || '_update', t);
+    execute format('create policy %I on public.%I for update to authenticated using (public.eh_gestor() and org_id = public.org_atual()) with check (public.eh_gestor() and org_id = public.org_atual())', t || '_update', t);
+    execute format('drop policy if exists %I on public.%I', t || '_delete', t);
+    execute format('create policy %I on public.%I for delete to authenticated using (public.eh_gestor() and org_id = public.org_atual())', t || '_delete', t);
+  end loop;
+end $$;
 -- quem marca a caixa fica registrado como a pessoa logada, sem poder gravar em nome de outro usuario
 drop policy if exists rotina_tarefas_feitas_insert on public.rotina_tarefas_feitas;
 create policy rotina_tarefas_feitas_insert on public.rotina_tarefas_feitas for insert to authenticated

@@ -23,7 +23,11 @@ export type Responsaveis = Record<string, string>;     // "EVE001:3" -> id da pe
 export type Tarefa = { chave: string; pop: Pop; passo: Passo; ws: Workshop; dono: string };
 
 export const pessoa = (id: string) => C.people.find((p) => p.id === id) ?? C.people.find((p) => p.id === SEM_DONO)!;
-export const donoDoPasso = (pop: Pop, passo: Passo, resp: Responsaveis) => resp[`${pop.id}:${passo.id}`] ?? passo.owner;
+// responsavel salvo que nao existe mais no conteudo (pessoa retirada) volta para "A definir"
+export const donoDoPasso = (pop: Pop, passo: Passo, resp: Responsaveis) => {
+  const id = resp[`${pop.id}:${passo.id}`] ?? passo.owner;
+  return C.people.some((p) => p.id === id) ? id : SEM_DONO;
+};
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

@@ -11,21 +11,6 @@
    "papel": "SDR 2 · pós-inscrição até Diagnóstico realizado"
   },
   {
-   "id": "iriano",
-   "nome": "Iriano",
-   "papel": "Grafia a confirmar (ditado como Ilian/Iriano)"
-  },
-  {
-   "id": "marcelo",
-   "nome": "Marcelo",
-   "papel": "A definir"
-  },
-  {
-   "id": "galego",
-   "nome": "Galego",
-   "papel": "A definir"
-  },
-  {
    "id": "definir",
    "nome": "A definir",
    "papel": "Sem responsável"
@@ -71,7 +56,7 @@
      "mata": true,
      "proof": "comprovantes",
      "when": "T-21",
-     "owner": "iriano",
+     "owner": "definir",
      "early": false,
      "why": "Reserva sem hora de chegada não é reserva."
     },

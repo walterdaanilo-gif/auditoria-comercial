@@ -7,12 +7,15 @@ import { C } from "@/lib/rotina/regras";
 const DIA = /^\d{4}-\d{2}-\d{2}$/, HORA = /^\d{2}:\d{2}$/;
 const pessoaValida = (id: string) => C.people.some((p) => p.id === id);
 const passoValido = (pop: string, passo: number) => C.pops.some((p) => p.id === pop && p.steps.some((s) => s.id === passo));
+// calendario de workshops e responsaveis: so gestor e administrador alteram (o SDR so consulta). A RLS repete a regra.
+const SEM_PERMISSAO = "Só gestor e administrador alteram as configurações.";
+const podeConfigurar = async () => (await exigirPerfil()).papel !== "vendedor";
 // tabela ausente (PGRST205 / 42P01) = o SQL da aba ainda nao foi rodado
 const erroDe = (e: { message: string; code?: string } | null) =>
   !e ? null : e.code === "PGRST205" || e.code === "42P01" ? "Não salvou: as tabelas da Rotina vendedor ainda não existem. Rode supabase/rotina_vendedor.sql no SQL Editor do Supabase." : `Não salvou: ${e.message}`;
 
 export async function salvarWorkshop(data: string, hora: string): Promise<string | null> {
-  await exigirPerfil();
+  if (!(await podeConfigurar())) return SEM_PERMISSAO;
   if (!DIA.test(data) || !HORA.test(hora)) return "Data ou horário inválido.";
   const db = await createClient();
   const { error } = await db.from("rotina_workshops").upsert({ data, hora_inicio: hora }, { onConflict: "org_id,data" });
@@ -20,7 +23,7 @@ export async function salvarWorkshop(data: string, hora: string): Promise<string
 }
 
 export async function tirarWorkshop(data: string): Promise<string | null> {
-  await exigirPerfil();
+  if (!(await podeConfigurar())) return SEM_PERMISSAO;
   if (!DIA.test(data)) return "Data inválida.";
   const db = await createClient();
   const { error } = await db.from("rotina_workshops").delete().eq("data", data);
@@ -30,6 +33,7 @@ export async function tirarWorkshop(data: string): Promise<string | null> {
 // passo = null troca o responsavel de todos os passos do POP de uma vez
 export async function definirResponsavel(pop: string, passo: number | null, pessoaId: string): Promise<string | null> {
   const perfil = await exigirPerfil();
+  if (perfil.papel === "vendedor") return SEM_PERMISSAO;
   if (!pessoaValida(pessoaId)) return "Pessoa inválida.";
   const p = C.pops.find((x) => x.id === pop);
   if (!p || (passo !== null && !passoValido(pop, passo))) return "Passo inválido.";

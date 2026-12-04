@@ -1,6 +1,6 @@
 import { exigirPerfil } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { iso, pessoaDoPerfil, somarDias, type Responsaveis, type Workshop } from "@/lib/rotina/regras";
+import { iso, somarDias, type Responsaveis, type Workshop } from "@/lib/rotina/regras";
 import RotinaVendedor from "./RotinaVendedor";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +23,7 @@ export default async function Rotina() {
   return (
     <RotinaVendedor
       hoje={hoje}
-      pessoaLogada={pessoaDoPerfil(perfil.nome)}
+      podeEditar={perfil.papel !== "vendedor"}
       workshops={workshops}
       responsaveis={responsaveis}
       feitos={feito}
