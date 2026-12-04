@@ -70,3 +70,73 @@ export const BLOCO_DO_PASSO: Record<string, string> = {
   "EVE001:6": "Confirmação de presença", // POP 01 passo 6: rodar a regua anti-falta (e o POP 10)
 };
 export const blocoDoPasso = (t: Tarefa): string | null => BLOCO_DO_PASSO[`${t.pop.id}:${t.passo.id}`] ?? BLOCO_DO_PASSO[`${t.pop.id}:*`] ?? null;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dia montado a partir dos POPs (pedido da gestao, 04/12/2026): as atividades de POP do dia viram macroetapas com
+// horario proprio (calculado pelo inicio do workshop) e tem prioridade; o bloco da rotina padrao que bate de horario
+// com uma macroetapa sai naquele dia. Sem atividade de POP, vale a rotina padrao inteira.
+
+// Macroetapas dos POPs. janela(A) = [inicio, fim] em minutos do dia, a partir da ancora A: o horario de inicio do
+// workshop quando a tarefa cai no proprio dia (D0), ou 18:00 quando o evento e antes das 12h e a tarefa anda para a vespera.
+type Macro = { nome: string; oque: string; janela: (A: number) => [number, number] };
+const MACROS: Record<string, Macro> = {
+  montagem: { nome: "Montagem da sala do workshop", oque: "Sala pronta até 3h antes do início (POP 02).", janela: (A) => [A - 330, A - 180] },
+  plaquinhas: { nome: "Plaquinhas e go/no-go", oque: "Nomes nas mesas e conferência dos itens que matam até 2h antes.", janela: (A) => [A - 180, A - 120] },
+  coffee: { nome: "Coffee servido", oque: "Coffee na copa até 1h antes, quando a recepção abre.", janela: (A) => [A - 60, A] },
+};
+// passo de POP -> macroetapa
+const MACRO_DO_PASSO: Record<string, string> = {
+  "EVE002:1": "montagem", "EVE002:2": "montagem", "EVE002:3": "montagem", "EVE002:4": "montagem", "EVE002:5": "montagem",
+  "EVE002:6": "montagem", "EVE002:7": "montagem", "EVE002:8": "montagem", "EVE001:8": "montagem", "EVE001:9": "montagem",
+  "EVE002:9": "plaquinhas", "EVE002:10": "plaquinhas",
+  "EVE002:11": "coffee",
+};
+
+const paraMin = (hhmm: string) => { const [h, m] = hhmm.trim().split(":").map(Number); return h * 60 + (m || 0); };
+export const paraHora = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+// "08:30 – 09:00" -> [510, 540]; "10:00" (horario solto) -> [600, 615]
+function janelaDoBloco(hora: string): [number, number] {
+  const [a, b] = hora.split(/[–-]/);
+  const ini = paraMin(a);
+  return [ini, b ? paraMin(b) : ini + 15];
+}
+
+export type BlocoDoDia = {
+  chave: string | null;       // "r<n>" para bloco da rotina padrao (tem caixa propria); null para macroetapa de POP
+  hora: string; nome: string; oque: string; ini: number; fim: number; pop: boolean; subs: Tarefa[];
+};
+export type DiaMontado = { blocos: BlocoDoDia[]; fora: Tarefa[]; substituidos: { hora: string; nome: string; por: string }[] };
+
+export function montarDia(pessoaId: string, dia: string, tarefas: Tarefa[]): DiaMontado {
+  // 1) macroetapas dos POPs que caem hoje
+  const macros = new Map<string, BlocoDoDia>();
+  const semMacro: Tarefa[] = [];
+  for (const t of tarefas) {
+    const k = MACRO_DO_PASSO[`${t.pop.id}:${t.passo.id}`];
+    if (!k) { semMacro.push(t); continue; }
+    if (!macros.has(k)) {
+      const A = dia === t.ws.data ? paraMin(t.ws.hora) : 18 * 60;
+      const [ini, fim] = MACROS[k].janela(A);
+      macros.set(k, { chave: null, hora: `${paraHora(ini)} – ${paraHora(fim)}`, nome: MACROS[k].nome, oque: `${MACROS[k].oque} Workshop de ${br(t.ws.data)} às ${t.ws.hora}.`, ini, fim, pop: true, subs: [] });
+    }
+    macros.get(k)!.subs.push(t);
+  }
+  const popBlocos = [...macros.values()];
+  // 2) rotina padrao: sai o bloco que bate de horario com uma macroetapa
+  const blocos: BlocoDoDia[] = [...popBlocos];
+  const substituidos: DiaMontado["substituidos"] = [];
+  (C.routines[pessoaId] ?? []).forEach(([hora, nome, oque], i) => {
+    const [ini, fim] = janelaDoBloco(hora);
+    const choque = popBlocos.find((p) => ini < p.fim && p.ini < fim);
+    if (choque) substituidos.push({ hora, nome, por: choque.nome });
+    else blocos.push({ chave: `r${i}`, hora, nome, oque, ini, fim, pop: false, subs: [] });
+  });
+  // 3) passos de POP sem horario proprio entram no bloco da rotina que os acolhe (BLOCO_DO_PASSO); o resto fica fora
+  const fora: Tarefa[] = [];
+  for (const t of semMacro) {
+    const alvo = blocos.find((b) => !b.pop && b.nome === blocoDoPasso(t));
+    if (alvo) alvo.subs.push(t); else fora.push(t);
+  }
+  blocos.sort((a, b) => a.ini - b.ini || a.fim - b.fim);
+  return { blocos, fora, substituidos };
+}
