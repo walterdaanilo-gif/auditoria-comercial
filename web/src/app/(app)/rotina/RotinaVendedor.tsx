@@ -58,15 +58,8 @@ export default function RotinaVendedor(props: Props) {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="page-title">Rotina vendedor</h1>
-          <p className="page-sub">A rotina do dia de cada SDR e as tarefas dos POPs do workshop.</p>
-        </div>
-        <button className="btn-ghost" onClick={() => setConfig("calendario")} title="Calendário de workshops, POPs e responsáveis, regras">
-          <Settings size={16} />Configurações
-        </button>
-      </div>
+      <h1 className="page-title">Rotina vendedor</h1>
+      <p className="page-sub">A rotina do dia de cada SDR e as tarefas dos POPs do workshop.</p>
 
       <div className="mt-5 flex gap-2 border-b border-line">
         <button className="border-b-2 border-brand px-3 py-2 text-sm font-bold">SDR</button>
@@ -80,6 +73,10 @@ export default function RotinaVendedor(props: Props) {
         <input type="date" className="input w-auto" value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} />
         <button className="btn-ghost" onClick={() => setDia(props.hoje)}>Hoje</button>
         {workshops.some((w) => w.data === dia) && <span className="chip border-warn text-warn">Dia de workshop</span>}
+        {/* configuracoes da aba SDR: calendario de workshops, POPs e responsaveis, regras */}
+        <button className="btn-ghost ml-auto" onClick={() => setConfig("calendario")} title="Calendário de workshops, POPs e responsáveis, regras">
+          <Settings size={16} />Configurações do SDR
+        </button>
       </div>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -100,7 +97,7 @@ export default function RotinaVendedor(props: Props) {
         <div className="fixed inset-0 z-40 flex justify-end bg-black/60" onClick={() => setConfig(null)}>
           <aside role="dialog" aria-modal="true" aria-label="Configurações da rotina" className="relative h-full w-full max-w-4xl overflow-y-auto border-l border-line bg-card p-5 md:p-7" onClick={(e) => e.stopPropagation()}>
             <button aria-label="Fechar" className="absolute right-4 top-4 rounded-lg p-1.5 text-mute hover:bg-track hover:text-ink" onClick={() => setConfig(null)}><X size={20} /></button>
-            <h2 className="text-2xl font-extrabold">Configurações</h2>
+            <h2 className="text-2xl font-extrabold">Configurações do SDR</h2>
             {!props.podeEditar && (
               <p className="mt-2 flex items-center gap-2 text-sm text-mute"><Eye size={15} />Só para consulta: quem altera é o gestor ou o administrador.</p>
             )}
