@@ -1,22 +1,25 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, Settings, X } from "lucide-react";
 import {
   C, SEM_DONO, br, comecaAntesDoMeioDia, donoDoPasso, iso, pessoa, tarefasDoDia,
-  type Responsaveis, type Workshop,
+  type Responsaveis, type Tarefa, type Workshop,
 } from "@/lib/rotina/regras";
 import { definirResponsavel, marcarFeito, salvarWorkshop, tirarWorkshop } from "./actions";
 
-type Tela = "hoje" | "calendario" | "pops" | "regras";
-const TELAS: [Tela, string][] = [["hoje", "Hoje"], ["calendario", "Calendário de workshops"], ["pops", "POPs e responsáveis"], ["regras", "Regras e indicadores"]];
+// Primeira tela da aba SDR: a rotina do SDR 1 (esquerda) e do SDR 2 (direita) no mesmo dia.
+// Calendario de workshops, POPs e responsaveis e Regras ficam na engrenagem; so gestor e administrador alteram.
+const COLUNAS: [string, string][] = [["daniel", "SDR 1"], ["wyllyanne", "SDR 2"]];
+type Config = "calendario" | "pops" | "regras";
+const CONFIGS: [Config, string][] = [["calendario", "Calendário de workshops"], ["pops", "POPs e responsáveis"], ["regras", "Regras e indicadores"]];
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-const PESSOAS = C.people.filter((p) => p.id !== SEM_DONO);
 
-type Props = { hoje: string; pessoaLogada: string | null; workshops: Workshop[]; responsaveis: Responsaveis; feitos: string[]; erro: string | null };
+type Props = { hoje: string; podeEditar: boolean; workshops: Workshop[]; responsaveis: Responsaveis; feitos: string[]; erro: string | null };
 
 export default function RotinaVendedor(props: Props) {
-  const [tela, setTela] = useState<Tela>("hoje");
+  const [dia, setDia] = useState(props.hoje);
+  const [config, setConfig] = useState<Config | null>(null);
   const [workshops, setWorkshops] = useState(props.workshops);
   const [resp, setResp] = useState(props.responsaveis);
   const [feitos, setFeitos] = useState(() => new Set(props.feitos));
@@ -30,17 +33,16 @@ export default function RotinaVendedor(props: Props) {
       if (e) { desfazer(); setErro(e); } else setErro(null);
     });
   }
-
-  const marcar = (dia: string, pessoaId: string, chave: string, on: boolean) => {
-    const k = `${dia}|${pessoaId}|${chave}`;
+  const marcar = (pessoaId: string, chave: string, on: boolean) => {
+    const k = `${dia}|${pessoaId}|${chave}`, d = dia;
     const mudar = (v: boolean) => setFeitos((s) => { const n = new Set(s); v ? n.add(k) : n.delete(k); return n; });
     mudar(on);
-    gravar(() => marcarFeito(dia, pessoaId, chave, on), () => mudar(!on));
+    gravar(() => marcarFeito(d, pessoaId, chave, on), () => mudar(!on));
   };
-  const mudarWorkshop = (dia: string, hora: string | null) => {
+  const mudarWorkshop = (d: string, hora: string | null) => {
     const antes = workshops;
-    setWorkshops(hora === null ? antes.filter((w) => w.data !== dia) : [...antes.filter((w) => w.data !== dia), { data: dia, hora }].sort((a, b) => a.data.localeCompare(b.data)));
-    gravar(() => (hora === null ? tirarWorkshop(dia) : salvarWorkshop(dia, hora)), () => setWorkshops(antes));
+    setWorkshops(hora === null ? antes.filter((w) => w.data !== d) : [...antes.filter((w) => w.data !== d), { data: d, hora }].sort((a, b) => a.data.localeCompare(b.data)));
+    gravar(() => (hora === null ? tirarWorkshop(d) : salvarWorkshop(d, hora)), () => setWorkshops(antes));
   };
   const mudarDono = (popId: string, passoId: number | null, pessoaId: string) => {
     const antes = resp;
@@ -50,29 +52,72 @@ export default function RotinaVendedor(props: Props) {
     gravar(() => definirResponsavel(popId, passoId, pessoaId), () => setResp(antes));
   };
 
+  const tarefas = useMemo(() => tarefasDoDia(dia, workshops, resp), [dia, workshops, resp]);
+  const feito = (pessoaId: string, chave: string) => feitos.has(`${dia}|${pessoaId}|${chave}`);
+  const semDono = tarefas.filter((t) => t.dono === SEM_DONO);
+
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="page-title">Rotina vendedor</h1>
-      <p className="page-sub">Rotina diária, POPs do workshop e calendário de quem faz o quê.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="page-title">Rotina vendedor</h1>
+          <p className="page-sub">A rotina do dia de cada SDR e as tarefas dos POPs do workshop.</p>
+        </div>
+        <button className="btn-ghost" onClick={() => setConfig("calendario")} title="Calendário de workshops, POPs e responsáveis, regras">
+          <Settings size={16} />Configurações
+        </button>
+      </div>
 
       <div className="mt-5 flex gap-2 border-b border-line">
         <button className="border-b-2 border-brand px-3 py-2 text-sm font-bold">SDR</button>
         <button disabled title="Será adicionada depois" className="cursor-not-allowed border-b-2 border-transparent px-3 py-2 text-sm text-mute opacity-50">Closer (em breve)</button>
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {TELAS.map(([k, t]) => (
-          <button key={k} onClick={() => setTela(k)} className={`chip px-3 py-1.5 text-sm ${tela === k ? "chip-on" : "border-line text-mute"}`}>{t}</button>
-        ))}
-      </div>
 
       {erro && <div className="aviso mt-4">{erro}</div>}
 
-      <div className="mt-5">
-        {tela === "hoje" && <Hoje hoje={props.hoje} pessoaInicial={props.pessoaLogada} achouPessoa={!!props.pessoaLogada} workshops={workshops} resp={resp} feitos={feitos} marcar={marcar} />}
-        {tela === "calendario" && <Calendario hoje={props.hoje} workshops={workshops} resp={resp} mudar={mudarWorkshop} />}
-        {tela === "pops" && <Pops resp={resp} mudar={mudarDono} />}
-        {tela === "regras" && <Regras />}
+      <div className="card mt-4 flex flex-wrap items-center gap-3">
+        <span className="label">Dia</span>
+        <input type="date" className="input w-auto" value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} />
+        <button className="btn-ghost" onClick={() => setDia(props.hoje)}>Hoje</button>
+        {workshops.some((w) => w.data === dia) && <span className="chip border-warn text-warn">Dia de workshop</span>}
       </div>
+
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        {COLUNAS.map(([id, rotulo]) => (
+          <Coluna key={id} pessoaId={id} rotulo={rotulo} tarefas={tarefas.filter((t) => t.dono === id)} feito={(c) => feito(id, c)} marcar={(c, v) => marcar(id, c, v)} />
+        ))}
+      </div>
+
+      {semDono.length > 0 && (
+        <div className="card mt-4">
+          <h2 className="text-lg font-bold">Tarefas de POP do dia sem responsável</h2>
+          <p className="text-sm text-mute">Escolha quem faz em Configurações → POPs e responsáveis.</p>
+          <ListaTarefas tarefas={semDono} feito={(c) => feito(SEM_DONO, c)} marcar={(c, v) => marcar(SEM_DONO, c, v)} />
+        </div>
+      )}
+
+      {config && (
+        <div className="fixed inset-0 z-40 flex justify-end bg-black/60" onClick={() => setConfig(null)}>
+          <aside role="dialog" aria-modal="true" aria-label="Configurações da rotina" className="relative h-full w-full max-w-4xl overflow-y-auto border-l border-line bg-card p-5 md:p-7" onClick={(e) => e.stopPropagation()}>
+            <button aria-label="Fechar" className="absolute right-4 top-4 rounded-lg p-1.5 text-mute hover:bg-track hover:text-ink" onClick={() => setConfig(null)}><X size={20} /></button>
+            <h2 className="text-2xl font-extrabold">Configurações</h2>
+            {!props.podeEditar && (
+              <p className="mt-2 flex items-center gap-2 text-sm text-mute"><Eye size={15} />Só para consulta: quem altera é o gestor ou o administrador.</p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {CONFIGS.map(([k, t]) => (
+                <button key={k} onClick={() => setConfig(k)} className={`chip px-3 py-1.5 text-sm ${config === k ? "chip-on" : "border-line text-mute"}`}>{t}</button>
+              ))}
+            </div>
+            {erro && <div className="aviso mt-4">{erro}</div>}
+            <div className="mt-5">
+              {config === "calendario" && <Calendario hoje={props.hoje} workshops={workshops} resp={resp} mudar={mudarWorkshop} pode={props.podeEditar} />}
+              {config === "pops" && <Pops resp={resp} mudar={mudarDono} pode={props.podeEditar} />}
+              {config === "regras" && <Regras />}
+            </div>
+          </aside>
+        </div>
+      )}
     </div>
   );
 }
@@ -87,78 +132,55 @@ function Caixa({ on, onChange, children }: { on: boolean; onChange: (v: boolean)
 }
 const Mata = () => <span className="chip border-bad/40 bg-bad/10 text-bad">● MATA</span>;
 
-function Hoje({ hoje, pessoaInicial, achouPessoa, workshops, resp, feitos, marcar }: {
-  hoje: string; pessoaInicial: string | null; achouPessoa: boolean; workshops: Workshop[]; resp: Responsaveis; feitos: Set<string>;
-  marcar: (dia: string, pessoa: string, chave: string, on: boolean) => void;
-}) {
-  const [quem, setQuem] = useState(pessoaInicial ?? "wyllyanne");
-  const [dia, setDia] = useState(hoje);
-  const rotina = C.routines[quem];
-  const tarefas = useMemo(() => tarefasDoDia(dia, workshops, resp).filter((t) => t.dono === quem), [dia, workshops, resp, quem]);
-  const feito = (chave: string) => feitos.has(`${dia}|${quem}|${chave}`);
-  const total = (rotina?.length ?? 0) + tarefas.length;
-  const ok = (rotina ?? []).filter((_, i) => feito(`r${i}`)).length + tarefas.filter((t) => feito(t.chave)).length;
-  const pct = total ? Math.round((ok / total) * 100) : 0;
+function ListaTarefas({ tarefas, feito, marcar }: { tarefas: Tarefa[]; feito: (c: string) => boolean; marcar: (c: string, v: boolean) => void }) {
   let ultimo = "";
+  return <>{tarefas.map((t) => {
+    const grupo = t.pop.id + t.ws.data, cab = grupo !== ultimo; ultimo = grupo;
+    return (
+      <div key={t.chave}>
+        {cab && <h4 className="mt-3 text-sm font-bold">{t.pop.code} · {t.pop.nome} (workshop de {br(t.ws.data)})</h4>}
+        <Caixa on={feito(t.chave)} onChange={(v) => marcar(t.chave, v)}>
+          <div>{t.passo.t}</div>
+          <div className="mt-1 flex flex-wrap gap-1">
+            <span className="chip border-line text-mute">{t.passo.when}</span>
+            {t.passo.mata && <Mata />}
+            {t.passo.proof && <span className="chip border-line text-mute">prova: {t.passo.proof}</span>}
+          </div>
+          {t.passo.why && <div className="mt-1 text-xs text-mute">{t.passo.why}</div>}
+        </Caixa>
+      </div>
+    );
+  })}</>;
+}
 
+function Coluna({ pessoaId, rotulo, tarefas, feito, marcar }: { pessoaId: string; rotulo: string; tarefas: Tarefa[]; feito: (c: string) => boolean; marcar: (c: string, v: boolean) => void }) {
+  const p = pessoa(pessoaId), rotina = C.routines[pessoaId] ?? [];
+  const total = rotina.length + tarefas.length;
+  const ok = rotina.filter((_, i) => feito(`r${i}`)).length + tarefas.filter((t) => feito(t.chave)).length;
+  const pct = total ? Math.round((ok / total) * 100) : 0;
   return (
-    <div className="space-y-4">
-      <div className="card">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="label">Pessoa</span>
-          <select className="input w-auto" value={quem} onChange={(e) => setQuem(e.target.value)}>
-            {PESSOAS.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
-          </select>
-          <span className="label">Dia</span>
-          <input type="date" className="input w-auto" value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} />
-          <button className="btn-ghost" onClick={() => setDia(hoje)}>Hoje</button>
-        </div>
-        <p className="mt-2 text-sm text-mute">{pessoa(quem).papel}</p>
-        {!achouPessoa && <p className="mt-1 text-xs text-mute">Seu usuário não corresponde a ninguém da rotina; escolha a pessoa acima.</p>}
-      </div>
+    <div className="card">
+      <div className="label">{rotulo}</div>
+      <h2 className="text-xl font-extrabold">{p.nome}</h2>
+      <p className="text-sm text-mute">{p.papel}</p>
+      <div className="mt-3 flex items-center justify-between text-sm"><b>{ok} de {total} feitos</b><span className="text-mute">{pct}%</span></div>
+      <div className="mt-1 h-2 overflow-hidden rounded-full bg-track"><div className="h-full bg-ok" style={{ width: `${pct}%` }} /></div>
 
-      <div className="card">
-        <b>{ok} de {total} itens feitos ({pct}%)</b>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-track"><div className="h-full bg-ok" style={{ width: `${pct}%` }} /></div>
-      </div>
+      <h3 className="mt-5 text-sm font-bold uppercase tracking-wider text-mute">Rotina do dia</h3>
+      {rotina.map(([hora, bloco, oque], i) => (
+        <Caixa key={i} on={feito(`r${i}`)} onChange={(v) => marcar(`r${i}`, v)}>
+          <span className="font-mono text-xs font-semibold text-brand">{hora}</span> <b>{bloco}</b>
+          <div className="text-sm text-mute">{oque}</div>
+        </Caixa>
+      ))}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="card">
-          <h2 className="mb-2 text-lg font-bold">Rotina do dia</h2>
-          {rotina ? rotina.map(([hora, bloco, oque], i) => (
-            <Caixa key={i} on={feito(`r${i}`)} onChange={(v) => marcar(dia, quem, `r${i}`, v)}>
-              <span className="font-mono text-xs font-semibold text-brand">{hora}</span> <b>{bloco}</b>
-              <div className="text-sm text-mute">{oque}</div>
-            </Caixa>
-          )) : <p className="text-sm italic text-mute">Esta pessoa não tem rotina diária cadastrada, só tarefas de POP.</p>}
-        </div>
-        <div className="card">
-          <h2 className="mb-2 text-lg font-bold">POPs do dia</h2>
-          {!tarefas.length && <p className="text-sm italic text-mute">Nenhuma tarefa de POP para esta pessoa neste dia. Cadastre os dias de workshop no calendário.</p>}
-          {tarefas.map((t) => {
-            const grupo = t.pop.id + t.ws.data, cab = grupo !== ultimo; ultimo = grupo;
-            return (
-              <div key={t.chave}>
-                {cab && <h3 className="mt-3 text-sm font-bold">{t.pop.code} · {t.pop.nome} (workshop de {br(t.ws.data)})</h3>}
-                <Caixa on={feito(t.chave)} onChange={(v) => marcar(dia, quem, t.chave, v)}>
-                  <div>{t.passo.t}</div>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    <span className="chip border-line text-mute">{t.passo.when}</span>
-                    {t.passo.mata && <Mata />}
-                    {t.passo.proof && <span className="chip border-line text-mute">prova: {t.passo.proof}</span>}
-                  </div>
-                  {t.passo.why && <div className="mt-1 text-xs text-mute">{t.passo.why}</div>}
-                </Caixa>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <h3 className="mt-5 text-sm font-bold uppercase tracking-wider text-mute">POPs do dia</h3>
+      {tarefas.length ? <ListaTarefas tarefas={tarefas} feito={feito} marcar={marcar} /> : <p className="mt-2 text-sm italic text-mute">Nenhuma tarefa de POP neste dia.</p>}
     </div>
   );
 }
 
-function Calendario({ hoje, workshops, resp, mudar }: { hoje: string; workshops: Workshop[]; resp: Responsaveis; mudar: (dia: string, hora: string | null) => void }) {
+function Calendario({ hoje, workshops, resp, mudar, pode }: { hoje: string; workshops: Workshop[]; resp: Responsaveis; mudar: (dia: string, hora: string | null) => void; pode: boolean }) {
   const [ano, mes0] = hoje.split("-").map(Number);
   const [ym, setYm] = useState({ y: ano, m: mes0 - 1 });
   const [sel, setSel] = useState(hoje);
@@ -170,8 +192,8 @@ function Calendario({ hoje, workshops, resp, mudar }: { hoje: string; workshops:
   const ts = tarefasDoDia(sel, workshops, resp);
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <div className="card">
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div>
         <div className="mb-3 flex items-center justify-between">
           <button className="btn-ghost" onClick={() => andar(-1)} aria-label="Mês anterior"><ChevronLeft size={16} /></button>
           <b className="capitalize">{MESES[ym.m]} {ym.y}</b>
@@ -192,18 +214,18 @@ function Calendario({ hoje, workshops, resp, mudar }: { hoje: string; workshops:
           })}
         </div>
       </div>
-      <div className="card">
-        <h2 className="mb-3 text-lg font-bold">Dia {br(sel)}</h2>
+      <div>
+        <h3 className="mb-3 text-lg font-bold">Dia {br(sel)}</h3>
         {w ? (
           <div className="flex flex-wrap items-center gap-2">
             <span className="chip border-brand text-brand">Dia de workshop</span>
             <span className="text-sm">início</span>
-            <input type="time" className="input w-auto" value={w.hora} onChange={(e) => mudar(sel, e.target.value || "16:00")} />
-            <button className="btn-ghost" onClick={() => mudar(sel, null)}>Tirar workshop</button>
+            <input type="time" className="input w-auto" value={w.hora} disabled={!pode} onChange={(e) => mudar(sel, e.target.value || "16:00")} />
+            {pode && <button className="btn-ghost" onClick={() => mudar(sel, null)}>Tirar workshop</button>}
           </div>
-        ) : <button className="btn" onClick={() => mudar(sel, "16:00")}>Marcar workshop neste dia</button>}
+        ) : pode ? <button className="btn" onClick={() => mudar(sel, "16:00")}>Marcar workshop neste dia</button> : <p className="text-sm text-mute">Sem workshop neste dia.</p>}
         {w && comecaAntesDoMeioDia(w.hora) && <div className="aviso mt-3">Evento antes das 12h: montagem da sala, coffee e aviso à limpeza andam 1 dia antes.</div>}
-        <h3 className="mt-4 text-sm font-bold">Tarefas dos POPs neste dia</h3>
+        <h4 className="mt-4 text-sm font-bold">Tarefas dos POPs neste dia</h4>
         {!ts.length && <p className="text-sm italic text-mute">Nenhuma.</p>}
         {ts.map((x) => (
           <div key={x.chave} className="border-t border-line py-2.5 first:border-t-0">
@@ -220,29 +242,28 @@ function Calendario({ hoje, workshops, resp, mudar }: { hoje: string; workshops:
   );
 }
 
-function Pops({ resp, mudar }: { resp: Responsaveis; mudar: (pop: string, passo: number | null, pessoa: string) => void }) {
+function Pops({ resp, mudar, pode }: { resp: Responsaveis; mudar: (pop: string, passo: number | null, pessoa: string) => void; pode: boolean }) {
   const abertos = C.pops.flatMap((p) => p.steps.filter((s) => donoDoPasso(p, s, resp) === SEM_DONO).map((s) => `${p.code} passo ${s.id}`));
   return (
-    <div className="space-y-4">
-      <div className="card">
-        <b>Responsáveis dos passos</b>
-        <p className="text-sm text-mute">Escolha quem faz cada passo. A escolha vira tarefa no dia certo, na tela Hoje de cada pessoa, e vale para todo mundo.</p>
-        {abertos.length > 0 && <div className="aviso mt-3">Sem responsável ainda ({abertos.length}): {abertos.join(", ")}.</div>}
-      </div>
+    <div className="space-y-6">
+      <p className="text-sm text-mute">Quem faz cada passo. A escolha vira tarefa no dia certo, na coluna da pessoa.</p>
+      {abertos.length > 0 && <div className="aviso">Sem responsável ainda ({abertos.length}): {abertos.join(", ")}.</div>}
       {C.pops.map((p) => (
-        <div key={p.id} className="card">
+        <div key={p.id}>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold">{p.code} · {p.nome}</h2>
+              <h3 className="text-lg font-bold">{p.code} · {p.nome}</h3>
               <p className="text-sm text-mute">Responsável no POP: {p.resp} · Quando: {p.quando}</p>
             </div>
-            <label className="flex items-center gap-2 text-xs text-mute">
-              Trocar todos os passos para
-              <select className="input w-auto" value="" onChange={(e) => e.target.value && mudar(p.id, null, e.target.value)}>
-                <option value="">escolher…</option>
-                {C.people.map((pp) => <option key={pp.id} value={pp.id}>{pp.nome}</option>)}
-              </select>
-            </label>
+            {pode && (
+              <label className="flex items-center gap-2 text-xs text-mute">
+                Trocar todos os passos para
+                <select className="input w-auto" value="" onChange={(e) => e.target.value && mudar(p.id, null, e.target.value)}>
+                  <option value="">escolher…</option>
+                  {C.people.map((pp) => <option key={pp.id} value={pp.id}>{pp.nome}</option>)}
+                </select>
+              </label>
+            )}
           </div>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full">
@@ -260,7 +281,7 @@ function Pops({ resp, mudar }: { resp: Responsaveis; mudar: (pop: string, passo:
                       <td className="td whitespace-nowrap">{s.when}</td>
                       <td className="td">{s.role}</td>
                       <td className="td">
-                        <select className={`input w-auto ${dono === SEM_DONO ? "border-warn text-warn" : ""}`} value={dono} onChange={(e) => mudar(p.id, s.id, e.target.value)}>
+                        <select className={`input w-auto ${dono === SEM_DONO ? "border-warn text-warn" : ""}`} value={dono} disabled={!pode} onChange={(e) => mudar(p.id, s.id, e.target.value)}>
                           {C.people.map((pp) => <option key={pp.id} value={pp.id}>{pp.nome}</option>)}
                         </select>
                       </td>
@@ -271,13 +292,13 @@ function Pops({ resp, mudar }: { resp: Responsaveis; mudar: (pop: string, passo:
             </table>
           </div>
           {p.erra.length > 0 && <>
-            <h3 className="mt-3 text-sm font-bold">Se der errado</h3>
+            <h4 className="mt-3 text-sm font-bold">Se der errado</h4>
             <ul className="ml-5 list-disc text-sm">{p.erra.map((x, i) => <li key={i}>{x}</li>)}</ul>
           </>}
         </div>
       ))}
-      <div className="card">
-        <h2 className="text-lg font-bold">Lacunas e conflitos entre o POP e o checklist de montagem</h2>
+      <div>
+        <h3 className="text-lg font-bold">Lacunas e conflitos entre o POP e o checklist de montagem</h3>
         <ul className="ml-5 mt-2 list-disc space-y-1 text-sm">{C.gaps.map((x, i) => <li key={i}>{x}</li>)}</ul>
       </div>
     </div>
@@ -297,20 +318,20 @@ function Tabela({ cab, linhas }: { cab: string[]; linhas: string[][] }) {
 
 function Regras() {
   return (
-    <div className="space-y-4">
-      <div className="card">
-        <h2 className="text-lg font-bold">Regras de resposta (horário comercial, 08:30 às 18:00)</h2>
+    <div className="space-y-6">
+      <div>
+        <h3 className="text-lg font-bold">Regras de resposta (horário comercial, 08:30 às 18:00)</h3>
         <p className="mb-3 text-sm text-mute">Lead que escreve interrompe qualquer tarefa de fila. Exceção: na daily comercial (09:00 às 09:20) o prazo conta do fim da reunião.</p>
         <Tabela cab={["Situação", "Quem", "Prazo", "Para o que está fazendo?"]} linhas={C.rules} />
       </div>
-      <div className="card">
-        <h2 className="text-lg font-bold">Como cada contato é feito (método QUENTE)</h2>
+      <div>
+        <h3 className="text-lg font-bold">Como cada contato é feito (método QUENTE)</h3>
         <ul className="ml-5 mt-2 list-disc space-y-1 text-sm">{C.quente.map((x, i) => <li key={i}>{x}</li>)}</ul>
-        <h3 className="mt-4 text-sm font-bold">Follow-ups atrasados</h3>
+        <h4 className="mt-4 text-sm font-bold">Follow-ups atrasados</h4>
         <ul className="ml-5 mt-1 list-disc space-y-1 text-sm">{C.followups.map((x, i) => <li key={i}>{x}</li>)}</ul>
       </div>
-      <div className="card">
-        <h2 className="mb-3 text-lg font-bold">Indicadores diários</h2>
+      <div>
+        <h3 className="mb-3 text-lg font-bold">Indicadores diários</h3>
         <Tabela cab={["Indicador", "Daniel", "Wyllyanne"]} linhas={C.indic} />
       </div>
     </div>
