@@ -228,6 +228,8 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
   const semHistorico = (v: CrmCruzado & { chat_id?: string | null; status?: string }) =>
     v.dia >= REGRA_ETAPAS_DESDE && !v.repetidaDe && v.status === "won" && !!v.chat_id && !rastreadas.has(v.chat_id) && !(etapasDoChat.get(v.chat_id)?.length);
 
+  // negocio aberto vazio (sem produto e sem valor) fica de fora, e a inscricao ligada a ele NAO conta nos indicadores
+  // (decisao da gestao, 07/12/2026)
   const negociosCrm = brutos
     .filter((v) => v.status !== "open" || (Array.isArray(v.produtos) && v.produtos.length > 0) || (entradaDoNegocio.has(v.deal_id) && (v.valor_cents ?? 0) > 0))
     // negocio aberto nao tem dia de ganho: vale a data de venda do negocio, senao o dia em que o produto apareceu, senao a abertura
