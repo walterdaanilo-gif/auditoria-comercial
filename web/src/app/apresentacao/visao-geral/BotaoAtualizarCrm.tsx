@@ -9,7 +9,7 @@ const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // 1) recarrega a tela na hora, com o que ja esta no banco;
 // 2) espera so as rotinas que mudam o faturamento (vendas e etapas do CRM), conferindo a cada 2 s, e recarrega de novo;
 // 3) as rotinas pesadas (WhatsApp, auditoria por IA, ligacoes, follow-ups) terminam em segundo plano e a tela recarrega sozinha quando acabam.
-// A tela nao atualiza sozinha fora disso: so por este botao.
+// Fora disso, a tela se atualiza sozinha quando algum numero muda (AtualizaSozinha.tsx).
 export default function BotaoAtualizarCrm({ estilo }: { estilo?: string }) {
   const router = useRouter();
   const [estado, setEstado] = useState<"parado" | "buscando" | "ok" | "erro">("parado");

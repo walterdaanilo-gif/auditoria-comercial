@@ -3,6 +3,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { duracao } from "@/lib/format";
 import PeriodoSeletor from "./PeriodoSeletor";
+import AtualizaSozinha from "./AtualizaSozinha";
 import BotaoAtualizarCrm from "./BotaoAtualizarCrm";
 import { CATALOGO, temItem, tituloDe, type QuadroCfg } from "@/lib/quadrosTv";
 import { calcularRitmo, eixoY, inteiro, moeda, tomPorDiferenca, type Kpi, type LeadSemRetorno, type Pessoa, type Tom, type VisaoGeralDados } from "./calc";
@@ -72,7 +73,7 @@ function Cabecalho({ d, tema, trocarTema }: { d: VisaoGeralDados; tema: Tema; tr
       <span className="mu nw" style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>Atualizado às {d.atualizadoEm}</span>
       <div style={{ flex: 1 }} />
       <Link href="/" className="bt nw" title="Voltar para a tela inicial do Cabueta">← Tela inicial</Link>
-      {!d.demo && <BotaoAtualizarCrm />}
+      {!d.demo && <><BotaoAtualizarCrm /><AtualizaSozinha /></>}
       <button type="button" onClick={trocarTema} className="bt nw" data-tema-botao aria-label={tema === "escuro" ? "Mudar para o modo claro" : "Mudar para o modo escuro"}>{tema === "escuro" ? "☀ Modo claro" : "☾ Modo escuro"}</button>
       <BotaoTelaCheia />
       {d.demo && <span className="st nw" style={{ background: TOM.neutro.bg, color: TOM.neutro.c }}>EXEMPLO · NÚMEROS FICTÍCIOS</span>}
