@@ -299,6 +299,9 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
   }
   // o "vendedor do workshop" so vale para o que nao vem da etapa Inscrito no workshop (a inscricao e do responsavel do cartao)
   if (doWorkshop) for (const r of linhas) if (r.produto === "workshop" && !r.naoAcompanhada && r.etapa !== "inscrito_no_workshop") r.vendedorId = doWorkshop;
+  // inscricao de teste (cliente com "teste" no nome, ex.: "TESTE Claude Um"): aparece riscada, nao conta como inscrito
+  // nem no faturamento (pedido da gestao, 07/12/2026)
+  for (const r of linhas) if (r.etapa === "inscrito_no_workshop" && !r.duplicada && /\bteste\b/i.test(r.cliente ?? "")) r.duplicada = "inscrição de teste";
   // desde 24/11: inscrito no workshop com valor zerado no CRM e cortesia (R$ 0): continua na lista (conta como inscrito)
   // e nos convites, mas nao soma no faturamento
   for (const r of linhas) {
