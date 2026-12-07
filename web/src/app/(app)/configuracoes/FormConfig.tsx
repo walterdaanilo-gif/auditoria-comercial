@@ -375,20 +375,14 @@ export default function FormConfig({ inicial, agenda, retornoAgenda, empresa = "
         <p className="mt-2 text-xs text-mute">Clique no círculo para colocar a foto de perfil (JPG, PNG ou WEBP, até 2 MB); ela aparece nos perfis das Conversas. Vendedores e função (SDR ou Closer) são cadastrados e alterados na aba <Link href="/admin/usuarios" className="font-semibold text-brand hover:underline">Usuários</Link>, junto com a conexão de WhatsApp.</p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <div className="rounded-2xl border border-line p-4">
-            <div className="label mb-1">Metas diárias do SDR</div>
+            <div className="label mb-1">Metas diárias do SDR 1</div>
             <Linha titulo="Conversas trocadas" sub="O lead respondeu à mensagem do SDR"><Numero valor={s.meta_sdr_conversas} onChange={(v) => set({ meta_sdr_conversas: v ?? 0 })} sufixo="por dia" /></Linha>
             <Linha titulo="Marcações" sub="Workshop + reunião de imersão"><Numero valor={s.meta_sdr_marcacoes} onChange={(v) => set({ meta_sdr_marcacoes: v ?? 0 })} sufixo="por dia" /></Linha>
           </div>
-          <div className="rounded-2xl border border-line p-4 md:col-span-2">
-            <div className="label mb-1">Metas do SDR 2 (Wyllyanne)</div>
-            <p className="mb-2 text-xs text-mute">As barras do cartão dela na TV. A meta do mês, se preenchida, vale no Mês atual; sem ela, conta a diária × dias úteis. Sem nenhuma das duas, a TV mostra só o número.</p>
+          <div className="rounded-2xl border border-line p-4">
+            <div className="label mb-1">Metas diárias do SDR 2</div>
             {([["Presença no workshop", "Etapa Veio ao workshop", "meta_sdr2_presenca"], ["Reuniões agendadas", "Etapa Diagnóstico agendado", "meta_sdr2_agendadas"], ["Reuniões realizadas", "Etapa Diagnóstico realizado", "meta_sdr2_realizadas"]] as const).map(([titulo, sub, k]) => (
-              <Linha key={k} titulo={titulo} sub={sub}>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Numero vazio valor={s[k] ?? null} onChange={(v) => set({ [k]: v })} sufixo="por dia" />
-                  <Numero vazio max={100000} valor={s[`${k}_mes`] ?? null} onChange={(v) => set({ [`${k}_mes`]: v })} sufixo="no mês" />
-                </div>
-              </Linha>
+              <Linha key={k} titulo={titulo} sub={sub}><Numero vazio valor={s[k] ?? null} onChange={(v) => set({ [k]: v })} sufixo="por dia" /></Linha>
             ))}
           </div>
           <div className="rounded-2xl border border-line p-4">
