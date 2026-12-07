@@ -380,7 +380,10 @@ async function tratarEvento(org: Org, corpo: any) {
   const salvos = ((await sb.from("crm_vendas").select("deal_id,chat_id,contato_crm_id,telefone,cliente,status,valor_cents,produto,produtos,campos").eq("org_id", org.id).eq("contato_crm_id", contato)).data ?? []) as any[];
   const tinhaGanho = salvos.some((s) => s.chat_id === chat.id && s.status === "won");
   const comValor = chat.deal && chat.deal.status !== "lost" && (chat.deal.valueCents ?? 0) > 0;
-  if (!ganhoNaLista(chat) && !tinhaGanho && !comValor && !salvos.some((s) => s.chat_id === chat.id && (s.produtos ?? []).length)) { await registrar(chat.id, "ignorado_sem_venda"); return; }
+  // entrou em "Inscrito no workshop" (status "waiting"): le o negocio mesmo com valor R$ 0. A cortesia (produto com 100% de
+  // desconto) ficava com a copia de quando o negocio foi aberto, sem produto, e o Cabueta a tratava como negocio vazio (07/12/2026)
+  const inscrito = chat.status === "waiting" && chat.deal && chat.deal.status !== "lost";
+  if (!ganhoNaLista(chat) && !tinhaGanho && !comValor && !inscrito && !salvos.some((s) => s.chat_id === chat.id && (s.produtos ?? []).length)) { await registrar(chat.id, "ignorado_sem_venda"); return; }
 
   const chatsSis = ((await sb.from("crm_conversas").select("id,vendedor_id,telefone,contato_nome").eq("org_id", org.id).eq("raw->contact->>id", contato)).data ?? []) as any[];
   const info: Info = { telefone: digitos(chat.contact.phoneE164) ?? digitos(chatsSis[0]?.telefone), nome: chat.contact.name ?? chatsSis[0]?.contato_nome ?? null, chats: new Map(chatsSis.map((x) => [x.id, x.vendedor_id])) };
