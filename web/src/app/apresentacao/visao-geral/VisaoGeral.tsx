@@ -738,7 +738,7 @@ function DetalheFunil({ titulo, k, fechar }: { titulo: string; k: Kpi; fechar: (
 function KpiCard({ q, k, tam }: { q: QuadroCfg; k: Kpi; tam: number }) {
   const ruim = k.tom === "bad";
   const [aberto, setAberto] = useState(false);
-  const clica = !!k.lista?.length || !!k.funil;
+  const clica = !!k.lista?.length || !!k.funil || !!k.inscricoes;
   const caixa: CSSProperties = { flex: 1, padding: "20px 26px", display: "flex", flexDirection: "column", justifyContent: "center", gap: 8, background: ruim ? "var(--vg-kpi-ruim-bg)" : "var(--vg-quadro)", borderColor: ruim ? "var(--vg-kpi-ruim-borda)" : C.linha };
   if (clica) return (
     <>
@@ -746,7 +746,11 @@ function KpiCard({ q, k, tam }: { q: QuadroCfg; k: Kpi; tam: number }) {
         style={{ ...caixa, borderStyle: "solid", borderWidth: 1, textAlign: "left", color: "inherit", cursor: "pointer", alignItems: "stretch" }}>
         <ConteudoKpi q={q} k={k} tam={tam} />
       </button>
-      {aberto && (k.funil ? <DetalheFunil titulo={tituloDe(q)} k={k} fechar={() => setAberto(false)} /> : <ListaSemRetorno titulo={tituloDe(q)} k={k} fechar={() => setAberto(false)} />)}
+      {aberto && (k.funil ? <DetalheFunil titulo={tituloDe(q)} k={k} fechar={() => setAberto(false)} />
+        // inscricoes do time: o mesmo modal das inscricoes do SDR (mais recente / mais antigo), com quem inscreveu
+        : k.inscricoes ? <ListaMeta v={k.inscricoes.length} meta={null} fechar={() => setAberto(false)}
+            modal={{ titulo: tituloDe(q), sub: "no período · até 24/11 pela conversa (IA) · desde 25/11 pela etapa “Inscrito no workshop” do CRM", colDetalhe: "SDR · de onde veio", linhas: k.inscricoes }} />
+        : <ListaSemRetorno titulo={tituloDe(q)} k={k} fechar={() => setAberto(false)} />)}
     </>
   );
   return <div className="cd" style={caixa}><ConteudoKpi q={q} k={k} tam={tam} /></div>;
