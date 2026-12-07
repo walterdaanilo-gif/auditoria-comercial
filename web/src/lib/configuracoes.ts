@@ -52,6 +52,10 @@ export type Settings = {
   meta_closer_vendas: number | null;
   // metas de faturamento do mes em R$ (slide 1 da Apresentacao); null = sem meta
   meta_fat_mes?: number | null;
+  // metas do SDR 2 (presenca no workshop, reunioes agendadas e realizadas): por dia util e do mes; null = sem meta
+  meta_sdr2_presenca?: number | null; meta_sdr2_presenca_mes?: number | null;
+  meta_sdr2_agendadas?: number | null; meta_sdr2_agendadas_mes?: number | null;
+  meta_sdr2_realizadas?: number | null; meta_sdr2_realizadas_mes?: number | null;
   // quadros da tela da TV (ordem = ordem na lista); ausente ou null = quadros padrao
   tv_quadros?: QuadroCfg[] | null;
 };
@@ -162,6 +166,8 @@ export function validar(e: Estado): string[] {
   for (const t of [...e.alertas, ...e.ignorados]) if (!normalizarTelefone(t)) erros.push(`Telefone inválido: ${t}`);
   if (!inteiro(s.meta_sdr_conversas, 0, 1000) || !inteiro(s.meta_sdr_marcacoes, 0, 1000)) erros.push("Metas do SDR: use números de 0 a 1000.");
   for (const m of [s.meta_closer_reunioes, s.meta_closer_vendas]) if (m !== null && !inteiro(m, 0, 1000)) erros.push("Metas do closer: use números de 0 a 1000.");
+  for (const m of [s.meta_sdr2_presenca, s.meta_sdr2_agendadas, s.meta_sdr2_realizadas]) if (m != null && !inteiro(m, 0, 1000)) erros.push("Metas diárias do SDR 2: use números de 0 a 1000.");
+  for (const m of [s.meta_sdr2_presenca_mes, s.meta_sdr2_agendadas_mes, s.meta_sdr2_realizadas_mes]) if (m != null && !inteiro(m, 0, 100000)) erros.push("Metas do mês do SDR 2: use números de 0 a 100.000.");
   // meta de faturamento aceita centavos (ate 2 casas; a coluna e numeric(12,2))
   const fat = s.meta_fat_mes == null ? null : Number(s.meta_fat_mes);
   if (fat !== null && !(Number.isFinite(fat) && fat >= 0 && fat <= 100000000 && Math.abs(fat * 100 - Math.round(fat * 100)) < 1e-6)) erros.push("Meta de faturamento: use um valor em reais de 0 a 100.000.000, com até 2 casas decimais.");

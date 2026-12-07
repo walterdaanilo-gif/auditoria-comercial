@@ -1124,3 +1124,15 @@ create table if not exists public.diagnostico_avisos (
 alter table public.diagnostico_turmas enable row level security;
 alter table public.diagnostico_avisos enable row level security;
 revoke all on public.diagnostico_turmas, public.diagnostico_avisos from anon, authenticated;
+
+-- =====================================================================
+-- Metas do SDR 2 (cartao da Wyllyanne na TV, 07/12/2026): presenca no workshop, reunioes agendadas e realizadas.
+-- Diaria (por dia util) e mensal; com a mensal preenchida, ela vale para o mes. null = sem meta (so o numero).
+-- =====================================================================
+alter table public.audit_settings
+  add column if not exists meta_sdr2_presenca integer check (meta_sdr2_presenca is null or meta_sdr2_presenca between 0 and 1000),
+  add column if not exists meta_sdr2_presenca_mes integer check (meta_sdr2_presenca_mes is null or meta_sdr2_presenca_mes between 0 and 100000),
+  add column if not exists meta_sdr2_agendadas integer check (meta_sdr2_agendadas is null or meta_sdr2_agendadas between 0 and 1000),
+  add column if not exists meta_sdr2_agendadas_mes integer check (meta_sdr2_agendadas_mes is null or meta_sdr2_agendadas_mes between 0 and 100000),
+  add column if not exists meta_sdr2_realizadas integer check (meta_sdr2_realizadas is null or meta_sdr2_realizadas between 0 and 1000),
+  add column if not exists meta_sdr2_realizadas_mes integer check (meta_sdr2_realizadas_mes is null or meta_sdr2_realizadas_mes between 0 and 100000);

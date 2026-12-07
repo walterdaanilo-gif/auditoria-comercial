@@ -25,7 +25,7 @@ export type Pessoa = {
   followups?: { qtd: number; maisAntigo: number | null; dias: number; lista?: { nome: string; quando: string; dias: number; semResposta: boolean; em?: string }[] } | null;
 };
 
-export type QtdLista = { v: number; lista: { cliente: string; data: string; em?: string }[] };
+export type QtdLista = { v: number; meta: number | null; lista: { cliente: string; data: string; em?: string }[] };
 
 // Uma inscricao no workshop: cliente, dia (DD/MM) e de onde veio (conversa = IA ate 24/11; crm = etapa "Inscrito no workshop" desde 25/11)
 export type Inscricao = { cliente: string; data: string; origem: "conversa" | "crm"; cortesia?: boolean; em?: string; movidoPor?: string };
