@@ -128,7 +128,7 @@
      "mata": false,
      "proof": "confirmação do fornecedor",
      "when": "D0 de manhã",
-     "owner": "definir",
+     "owner": "wyllyanne",
      "early": true,
      "why": "Quantidade = confirmados do D-1 + 2 (até 15) ou + 3 (16 ou mais). Equipe não entra."
     }
