@@ -209,7 +209,7 @@ function ordenar<T extends { em?: string }>(l: T[], o: Ordem): T[] {
 const ROTULO_ORDEM: Record<Ordem, string> = { rec: "Mais recentes", ant: "Mais antigos", valor: "Maior valor" };
 function SeletorOrdem({ o, trocar, opcoes = ["rec", "ant"] }: { o: Ordem; trocar: (o: Ordem) => void; opcoes?: Ordem[] }) {
   return (
-    <div className="row" role="group" aria-label="Ordem da lista" style={{ gap: 6 }}>
+    <div className="row" role="group" aria-label="Ordem da lista" style={{ gap: 6, flexShrink: 0 }}>
       <span className="lb nw" style={{ fontSize: 13, color: C.mute }}>Ordem</span>
       {opcoes.map((v) => <button key={v} type="button" aria-pressed={o === v} onClick={() => trocar(v)} className={`bt nw${o === v ? " bt-forte" : ""}`} style={{ fontSize: 15, padding: "6px 12px" }}>{ROTULO_ORDEM[v]}</button>)}
     </div>
@@ -232,15 +232,14 @@ function VendasDoProduto({ p, fechar }: { p: ProdutoFat; fechar: () => void }) {
     <div onClick={fechar} style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--vg-veu)", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <div role="dialog" aria-modal="true" aria-label={`Vendas de ${nome}`} onClick={(e) => e.stopPropagation()} className="cd"
         style={{ width: 1100, maxHeight: 860, display: "flex", flexDirection: "column", padding: "26px 32px", gap: 18, borderColor: "var(--vg-borda-fat)" }}>
-        <div className="row" style={{ gap: 16 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-            <span className="lb nw">Vendas de {nome}</span>
+        <div className="row" style={{ gap: 16, alignItems: "flex-start" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, flex: 1 }}>
+            <span className="lb">Vendas de {nome}</span>
             <span className="vl nw" style={{ fontSize: 52 }}>{moeda(p.valor)}</span>
-            <span className="mu nw">{p.produto === "workshop" ? `${p.n} inscrito${p.n === 1 ? "" : "s"}${vendas.some((v) => v.cortesia) ? ` (${vendas.filter((v) => v.cortesia).length} cortesia${vendas.filter((v) => v.cortesia).length === 1 ? "" : "s"})` : ""}` : `${p.n} venda${p.n === 1 ? "" : "s"}`} no período</span>
+            <span className="mu">{p.produto === "workshop" ? `${p.n} inscrito${p.n === 1 ? "" : "s"}${vendas.some((v) => v.cortesia) ? ` (${vendas.filter((v) => v.cortesia).length} cortesia${vendas.filter((v) => v.cortesia).length === 1 ? "" : "s"})` : ""}` : `${p.n} venda${p.n === 1 ? "" : "s"}`} no período</span>
           </div>
-          <div style={{ flex: 1 }} />
           <SeletorOrdem o={ordem} trocar={setOrdem} opcoes={["valor", "rec", "ant"]} />
-          <button type="button" className="bt" onClick={fechar} aria-label="Fechar" autoFocus>✕ Fechar</button>
+          <button type="button" className="bt nw" onClick={fechar} aria-label="Fechar" autoFocus style={{ flexShrink: 0 }}>✕ Fechar</button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: GRADE, gap: "0 18px", padding: "0 16px", fontSize: 15, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", color: C.mute }}>
           <span>Cliente</span><span>Vendedor</span><span>Data</span><span style={{ textAlign: "right" }}>Valor</span>
@@ -382,14 +381,13 @@ function DetalheConversao({ c, fechar }: { c: NonNullable<VisaoGeralDados["conve
     <div onClick={fechar} style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--vg-veu)", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <div role="dialog" aria-modal="true" aria-label="Conversão do workshop por produto" onClick={(e) => e.stopPropagation()} className="cd"
         style={{ width: 900, maxHeight: 860, display: "flex", flexDirection: "column", padding: "26px 32px", gap: 18, borderColor: "var(--vg-borda-fat)" }}>
-        <div className="row" style={{ gap: 16 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-            <span className="lb nw">Conversão do workshop por produto</span>
+        <div className="row" style={{ gap: 16, alignItems: "flex-start" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, flex: 1 }}>
+            <span className="lb">Conversão do workshop por produto</span>
             <span className="vl nw" style={{ fontSize: 52 }}>{pct(c.total, c.presentes)}</span>
-            <span className="mu nw">{c.total} venda{c.total === 1 ? "" : "s"} fechada{c.total === 1 ? "" : "s"} / {c.presentes} que vieram ao workshop, no período (conta a partir de 24/11)</span>
+            <span className="mu">{c.total} venda{c.total === 1 ? "" : "s"} fechada{c.total === 1 ? "" : "s"} / {c.presentes} que vieram ao workshop, no período (conta a partir de 24/11)</span>
           </div>
-          <div style={{ flex: 1 }} />
-          <button type="button" className="bt" onClick={fechar} aria-label="Fechar" autoFocus>✕ Fechar</button>
+          <button type="button" className="bt nw" onClick={fechar} aria-label="Fechar" autoFocus style={{ flexShrink: 0 }}>✕ Fechar</button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: GRADE_CONV, gap: "0 18px", padding: "0 16px", fontSize: 15, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", color: C.mute }}>
           <span>Produto</span><span style={{ textAlign: "right" }}>Vendas</span><span style={{ textAlign: "right" }}>Conversão</span>
@@ -447,15 +445,14 @@ function ListaFollowups({ f, nome, fechar }: { f: Fups; nome: string; fechar: ()
     <div onClick={fechar} style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--vg-veu)", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <div role="dialog" aria-modal="true" aria-label={`Follow-ups atrasados de ${nome}`} onClick={(e) => e.stopPropagation()} className="cd"
         style={{ width: 1000, maxHeight: 860, display: "flex", flexDirection: "column", padding: "26px 32px", gap: 18, borderColor: "var(--vg-borda-fat)" }}>
-        <div className="row" style={{ gap: 16 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-            <span className="lb nw">Follow-ups atrasados · {nome}</span>
+        <div className="row" style={{ gap: 16, alignItems: "flex-start" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, flex: 1 }}>
+            <span className="lb">Follow-ups atrasados · {nome}</span>
             <span className="vl nw" style={{ fontSize: 52, color: f.qtd > 0 ? TOM.bad.c : TOM.ok.c }}>{inteiro(f.qtd)}</span>
-            <span className="mu nw">clientes há {f.dias} dias ou mais sem mensagem do time</span>
+            <span className="mu">clientes há {f.dias} dias ou mais sem mensagem do time</span>
           </div>
-          <div style={{ flex: 1 }} />
           <SeletorOrdem o={ordem} trocar={setOrdem} />
-          <button type="button" className="bt" onClick={fechar} aria-label="Fechar" autoFocus>✕ Fechar</button>
+          <button type="button" className="bt nw" onClick={fechar} aria-label="Fechar" autoFocus style={{ flexShrink: 0 }}>✕ Fechar</button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: GRADE_FUP, gap: "0 18px", padding: "0 16px", fontSize: 15, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", color: C.mute }}>
           <span>Cliente</span><span>Última mensagem</span><span style={{ textAlign: "right" }}>Parado</span>
@@ -531,15 +528,14 @@ function ListaMeta({ v, meta, modal, fechar }: { v: number; meta: number | null;
     <div onClick={fechar} style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--vg-veu)", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <div role="dialog" aria-modal="true" aria-label={modal.titulo} onClick={(e) => e.stopPropagation()} className="cd"
         style={{ width: 1000, maxHeight: 900, display: "flex", flexDirection: "column", padding: "26px 32px", gap: 18, borderColor: "var(--vg-borda-fat)" }}>
-        <div className="row" style={{ gap: 16 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-            <span className="lb nw">{modal.titulo}</span>
+        <div className="row" style={{ gap: 16, alignItems: "flex-start" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, flex: 1 }}>
+            <span className="lb">{modal.titulo}</span>
             <div className="row nw" style={{ alignItems: "baseline", gap: 10 }}><span className="vl" style={{ fontSize: 52 }}>{inteiro(v)}</span>{meta != null && <span className="mu" style={{ fontSize: 24, fontWeight: 600 }}>/ {inteiro(meta)} da meta</span>}</div>
-            <span className="mu nw">{modal.sub}</span>
+            <span className="mu">{modal.sub}</span>
           </div>
-          <div style={{ flex: 1 }} />
           <SeletorOrdem o={ordem} trocar={setOrdem} />
-          <button type="button" className="bt" onClick={fechar} aria-label="Fechar" autoFocus>✕ Fechar</button>
+          <button type="button" className="bt nw" onClick={fechar} aria-label="Fechar" autoFocus style={{ flexShrink: 0 }}>✕ Fechar</button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: grade, gap: "0 18px", padding: "0 16px", fontSize: 15, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", color: C.mute }}>
           <span>Cliente</span><span>Dia</span>{modal.colDetalhe && <span>{modal.colDetalhe}</span>}
@@ -659,15 +655,14 @@ function ListaSemRetorno({ titulo, k, fechar }: { titulo: string; k: Kpi; fechar
     <div onClick={fechar} style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--vg-veu)", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <div role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()} className="cd"
         style={{ width: 1300, maxHeight: 900, display: "flex", flexDirection: "column", padding: "26px 32px", gap: 18, borderColor: "var(--vg-borda-fat)" }}>
-        <div className="row" style={{ gap: 16 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-            <span className="lb nw">{titulo}</span>
+        <div className="row" style={{ gap: 16, alignItems: "flex-start" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, flex: 1 }}>
+            <span className="lb">{titulo}</span>
             <span className="vl nw" style={{ fontSize: 52, color: lista.length ? TOM.bad.c : TOM.ok.c }}>{k.valor ?? "—"}</span>
-            <span className="mu nw">o lead escreveu e ficou mais de 15 min sem resposta, no período</span>
+            <span className="mu">o lead escreveu e ficou mais de 15 min sem resposta, no período</span>
           </div>
-          <div style={{ flex: 1 }} />
           <SeletorOrdem o={ordem} trocar={setOrdem} />
-          <button type="button" className="bt" onClick={fechar} aria-label="Fechar" autoFocus>✕ Fechar</button>
+          <button type="button" className="bt nw" onClick={fechar} aria-label="Fechar" autoFocus style={{ flexShrink: 0 }}>✕ Fechar</button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: GRADE_SEM, gap: "0 18px", padding: "0 16px", fontSize: 15, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", color: C.mute }}>
           <span>Cliente e última mensagem</span><span>Vendedor</span><span>Escreveu em</span><span style={{ textAlign: "right" }}>Esperando</span>
@@ -704,14 +699,13 @@ function DetalheFunil({ titulo, k, fechar }: { titulo: string; k: Kpi; fechar: (
     <div onClick={fechar} style={{ position: "fixed", inset: 0, zIndex: 50, background: "var(--vg-veu)", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <div role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()} className="cd"
         style={{ width: 1000, maxHeight: 900, display: "flex", flexDirection: "column", padding: "26px 32px", gap: 18, borderColor: "var(--vg-borda-fat)" }}>
-        <div className="row" style={{ gap: 16 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-            <span className="lb nw">{titulo}</span>
+        <div className="row" style={{ gap: 16, alignItems: "flex-start" }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0, flex: 1 }}>
+            <span className="lb">{titulo}</span>
             <span className="vl nw" style={{ fontSize: 52 }}>{k.valor ?? "—"}</span>
-            <span className="mu nw">{k.sub}</span>
+            <span className="mu">{k.sub}</span>
           </div>
-          <div style={{ flex: 1 }} />
-          <button type="button" className="bt" onClick={fechar} aria-label="Fechar" autoFocus>✕ Fechar</button>
+          <button type="button" className="bt nw" onClick={fechar} aria-label="Fechar" autoFocus style={{ flexShrink: 0 }}>✕ Fechar</button>
         </div>
         {/* mesmo padrao das outras listas: cabecalho em uma linha, linhas com o nome em cima e a explicacao embaixo, numeros a direita */}
         <div style={{ display: "grid", gridTemplateColumns: GRADE_FUNIL, gap: "0 18px", padding: "0 16px", fontSize: 15, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", color: C.mute }}>
