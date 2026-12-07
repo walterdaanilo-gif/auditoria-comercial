@@ -182,6 +182,10 @@ async function varrerEmpresa(org: Org, ate: number) {
       } else if (c.deal && c.deal.status !== "lost" && (valorNaLista ?? 0) > 0) {
         // negocio aberto com produto (pos-venda, plataforma, workshop...): produto acrescentado conta como venda
         if (!guardados.some((g) => g.status === (c.deal.status ?? null) && (g.valor_cents ?? null) === valorNaLista)) marcar(id, "produto no negocio mudou", sig);
+      } else if (c.status === "waiting" && c.deal && c.deal.status !== "lost" && !guardados.some((g) => (g.produtos ?? []).length)) {
+        // inscrito no workshop com negocio R$ 0 que guardamos sem produto: pode ser cortesia (produto com 100% de desconto)
+        // acrescentada depois. Le uma vez por estado (a assinatura evita reler a cada rodada) (07/12/2026)
+        marcar(id, "inscricao sem produto", sig);
       } else if (guardados.some((g) => g.status === "won") && !guardados.some((g) => g.status === (c.deal?.status ?? null) && (g.valor_cents ?? null) === valorNaLista)) marcar(id, "venda desfeita", sig);
     }
     if (lista.length < 100) break;

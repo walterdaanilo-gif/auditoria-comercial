@@ -1,5 +1,5 @@
 "use server";
-import { exigirPerfil } from "@/lib/auth";
+import { empresas, exigirPerfil } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // Botao "Atualizar" da apresentacao: dispara agora TODAS as rotinas que alimentam o painel, as mesmas que rodam sozinhas por tempo:
@@ -36,4 +36,23 @@ export async function statusAtualizacao(ids: number[]): Promise<{ prontos: numbe
     if (!(r.status_code === 200 || r.pulou)) falhas++;
   }));
   return { prontos, total: lista.length, falhas };
+}
+
+// Atualizacao sozinha da TV (07/12/2026): a tela pergunta a cada minuto so "mudou algo?" (consulta leve) e so recarrega
+// quando muda. Marca = a ultima mudanca do que os quadros mostram: etapa de cartao, negocio lido do CRM, auditoria e
+// retrato dos follow-ups. Cada item e a linha mais recente de uma tabela (1 linha por consulta).
+export async function marcaDosDados(): Promise<string> {
+  const { atual } = await empresas(await exigirPerfil());
+  const org = atual?.id ?? "";
+  const db = createAdminClient();
+  const ultima = async (tabela: string, coluna: string, porOrg = true) => {
+    let q = db.from(tabela).select(coluna).order(coluna, { ascending: false }).limit(1);
+    if (porOrg) q = q.eq("org_id", org);
+    const { data, error } = await q;
+    return error ? "" : String(((data ?? [])[0] as unknown as Record<string, unknown> | undefined)?.[coluna] ?? "");
+  };
+  const partes = await Promise.all([
+    ultima("crm_etapas", "em"), ultima("crm_vendas", "sincronizado_em"), ultima("auditorias", "criado_em"), ultima("followups_atrasados", "calculado_em"),
+  ]);
+  return partes.join("|");
 }
