@@ -601,12 +601,16 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
         modal={p.agendadas.lista ? { titulo: `Reuniões agendadas · ${p.nome}`, sub: "cartões que entraram na etapa “Reunião de diagnóstico” (diagnóstico agendado) do CRM no período", linhas: p.agendadas.lista } : null} />}
       {reun && <QuadroMeta rotulo="Reuniões realizadas" v={p.reunioes!.v} meta={p.reunioes!.meta} ritmoPct={ritmoPct} compacto={compacto}
         modal={p.reunioes!.lista ? { titulo: `Reuniões realizadas · ${p.nome}`, sub: "cartões que entraram na etapa “Diagnóstico realizado” do CRM no período", linhas: p.reunioes!.lista } : null} />}
+      {/* SDR 2: presenca no workshop e reunioes (etapas do funil Workshop), so o numero; clicar abre os cartoes */}
+      {p.sdr2 && ([["Presença no workshop", "Veio ao workshop", p.sdr2.presenca], ["Reuniões agendadas", "Diagnóstico agendado", p.sdr2.agendadas], ["Reuniões realizadas", "Diagnóstico realizado", p.sdr2.realizadas]] as const).map(([rotulo, etapa, x]) =>
+        <QuadroMeta key={rotulo} rotulo={rotulo} v={x.v} meta={null} ritmoPct={ritmoPct} compacto={compacto}
+          modal={{ titulo: `${rotulo} · ${p.nome}`, sub: `cartões que entraram na etapa “${etapa}” do CRM no período`, linhas: x.lista }} />)}
       {/* lado a lado so com cartao largo (ate 3 pessoas); com 4+ nao cabe e fica um embaixo do outro
           SDR e closer: follow-ups | leads sem retorno (a conversao do workshop do closer fica no canto, ao lado do nome) */}
       <LadoALado largo={largo}
         a={fup ? <QuadroFollowups f={p.followups!} nome={p.nome} compacto={compacto} estreito={largo && !!p.semRetorno && temItem(q, "semretorno_sdr")} /> : null}
         b={p.semRetorno && temItem(q, "semretorno_sdr") ? <QuadroSemRetorno s={p.semRetorno} nome={p.nome} compacto={compacto} estreito={largo && fup} /> : null} />
-      {temItem(q, "vendas") && <div style={{ marginTop: "auto", background: "var(--vg-destaque)", borderRadius: 12, padding: compacto ? "8px 16px" : "10px 16px", display: "flex", flexDirection: "column", gap: compacto ? 2 : 4 }}>
+      {temItem(q, "vendas") && !p.sdr2 && <div style={{ marginTop: "auto", background: "var(--vg-destaque)", borderRadius: 12, padding: compacto ? "8px 16px" : "10px 16px", display: "flex", flexDirection: "column", gap: compacto ? 2 : 4 }}>
         {/* compacto: a quantidade sobe para a linha do titulo (uma linha a menos) */}
         <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
           <span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: compacto ? 17 : 19 }}>Vendas pagas</span>
