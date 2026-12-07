@@ -379,6 +379,18 @@ export default function FormConfig({ inicial, agenda, retornoAgenda, empresa = "
             <Linha titulo="Conversas trocadas" sub="O lead respondeu à mensagem do SDR"><Numero valor={s.meta_sdr_conversas} onChange={(v) => set({ meta_sdr_conversas: v ?? 0 })} sufixo="por dia" /></Linha>
             <Linha titulo="Marcações" sub="Workshop + reunião de imersão"><Numero valor={s.meta_sdr_marcacoes} onChange={(v) => set({ meta_sdr_marcacoes: v ?? 0 })} sufixo="por dia" /></Linha>
           </div>
+          <div className="rounded-2xl border border-line p-4 md:col-span-2">
+            <div className="label mb-1">Metas do SDR 2 (Wyllyanne)</div>
+            <p className="mb-2 text-xs text-mute">As barras do cartão dela na TV. A meta do mês, se preenchida, vale no Mês atual; sem ela, conta a diária × dias úteis. Sem nenhuma das duas, a TV mostra só o número.</p>
+            {([["Presença no workshop", "Etapa Veio ao workshop", "meta_sdr2_presenca"], ["Reuniões agendadas", "Etapa Diagnóstico agendado", "meta_sdr2_agendadas"], ["Reuniões realizadas", "Etapa Diagnóstico realizado", "meta_sdr2_realizadas"]] as const).map(([titulo, sub, k]) => (
+              <Linha key={k} titulo={titulo} sub={sub}>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Numero vazio valor={s[k] ?? null} onChange={(v) => set({ [k]: v })} sufixo="por dia" />
+                  <Numero vazio max={100000} valor={s[`${k}_mes`] ?? null} onChange={(v) => set({ [`${k}_mes`]: v })} sufixo="no mês" />
+                </div>
+              </Linha>
+            ))}
+          </div>
           <div className="rounded-2xl border border-line p-4">
             <div className="label mb-1">Metas diárias do Closer</div>
             <Linha titulo="Reuniões realizadas" sub="Diagnóstico feito (funil do CRM). É a barra do closer na TV"><Numero vazio valor={s.meta_closer_reunioes} onChange={(v) => set({ meta_closer_reunioes: v })} sufixo="por dia" /></Linha>
