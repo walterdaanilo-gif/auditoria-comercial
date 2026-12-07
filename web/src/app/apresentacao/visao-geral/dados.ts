@@ -20,7 +20,9 @@ const FUNIL_DESDE = "2026-11-26";
 const ORDEM_PRODUTOS = ["plataforma", "imersao", "incompany", "workshop", "outro"]; // desempate (a TV ordena pelo valor vendido)
 // SDR 2 = Wyllyanne (o mesmo da rotina do SDR); os quadros dela vem destas etapas do CRM (codigo da etapa)
 const ehSdr2 = (p: { nome: string }) => /^wyllyanne\b/i.test(p.nome.trim());
-const ETAPA_PRESENCA = /veio_ao_workshop/, ETAPA_AGENDADO = /diagnostico_agendado$/, ETAPA_REALIZADO = /diagnostico_realizado$/;
+// a etapa "Veio ao workshop" tem o codigo custom_veio_ao_workshop_diagnostico_realizado (nome de quando foi criada):
+// conta so na presenca; reuniao realizada = qualquer outra etapa "Diagnostico realizado"
+const ETAPA_PRESENCA = /veio_ao_workshop/, ETAPA_AGENDADO = /diagnostico_agendado$/, ETAPA_REALIZADO = /^(?!.*veio_ao_workshop).*diagnostico_realizado$/;
 const ddmm = (d: string) => d.slice(8, 10) + "/" + d.slice(5, 7);
 const util = ehUtil; // seg a sex, sem feriado nacional
 const sigla = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
