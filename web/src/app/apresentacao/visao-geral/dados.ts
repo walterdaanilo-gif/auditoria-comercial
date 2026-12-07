@@ -48,7 +48,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     return r;
   };
 
-  const [rRes, rPerf, rInst, rCfg, resultados, rTem, rSem, rEtapas, rFup, rPres, rIns, rFunil, rEnt, rInterno] = await Promise.all([
+  const [rRes, rPerf, rInst, rCfg, resultados, rTem, rSem, rEtapas, rFup, rPres, rIns, rFunil, rEnt, rInterno, rConv] = await Promise.all([
     comRetentativa(() => db.rpc("resumo_sdr2", { p_from: ini, p_to: hoje })),
     db.from("profiles").select("id,nome,funcao,ativo,foto_url").order("nome"),
     db.from("instancias_whatsapp").select("vendedor_id").eq("org_id", org),
@@ -85,6 +85,19 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     db.from("crm_entradas").select("telefone_chave,em,criada_crm_em").eq("org_id", org).lte("em", `${hoje}T23:59:59.999-03:00`).limit(20000),
     // cartoes no funil Interno do CRM (conversa do time, nao e cliente): saem dos Leads sem retorno (pedido da gestao 27/11/2026)
     db.from("crm_conversas").select("telefone").eq("org_id", org).like("status", "custom_interno_%").limit(5000),
+    // Leads novos (07/12/2026): todo telefone que aparece pela 1a vez no CRM (criacao da conversa), em qualquer etapa. Quase nenhum
+    // lead passa por Lead novo: a maioria chega direto em Aberta/Pendente, e so pelas etapas do topo o funil via 10 em vez de ~225
+    // em paginas de 1000 (limite de linhas por consulta da API do Supabase)
+    (async () => {
+      const todas: { telefone: string | null; criada_crm_em: string | null }[] = [];
+      for (let de = 0; de < 50000; de += 1000) {
+        const r = await db.from("crm_conversas").select("telefone,criada_crm_em").eq("org_id", org).lte("criada_crm_em", `${hoje}T23:59:59.999-03:00`).order("id").range(de, de + 999);
+        if (r.error) return { data: null, error: r.error };
+        todas.push(...(r.data ?? []));
+        if ((r.data ?? []).length < 1000) break;
+      }
+      return { data: todas, error: null };
+    })(),
   ]);
 
   const nomeDe = new Map(((rPerf.data ?? []) as Perfil[]).map((p) => [p.id, p.nome])); // quem vendeu, na lista de vendas do produto
@@ -276,16 +289,20 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     viuEntrada(chaveTel(cc?.telefone), e.em, cc?.criada_crm_em);
   }
   if (!rEnt.error) for (const e of (rEnt.data ?? []) as { telefone_chave: string; em: string; criada_crm_em: string | null }[]) viuEntrada(e.telefone_chave, e.em, e.criada_crm_em);
+  if (!rConv.error) for (const c of (rConv.data ?? []) as Cc[]) viuEntrada(chaveTel(c.telefone), c.criada_crm_em);
   const desdeLeads = Date.parse(`${ini > FUNIL_DESDE ? ini : FUNIL_DESDE}T00:00:00-03:00`);
   const conta =(l: { conversa_id: string; etapa: string; em?: string }[] | null, re: RegExp) =>
     (l ? new Set(l.filter((e) => re.test(e.etapa) && (!e.em || Date.parse(e.em) >= Date.parse(desdeFunil))).map((e) => e.conversa_id)).size : null);
   const vieram = rPres.error ? null : new Set(((rPres.data ?? []) as { conversa_id: string; em: string }[]).filter((e) => Date.parse(e.em) >= Date.parse(desdeFunil)).map((e) => e.conversa_id)).size;
-  const leadsNovos = rFunil.error ? null : [...primeiraEntrada.values()].filter((t) => t >= desdeLeads).length;
+  // so os que chegaram no periodo; conversa do time (funil Interno) nao e lead
+  const ateLeads = Date.parse(`${hoje}T23:59:59.999-03:00`);
+  const leadsNovos = rFunil.error && rConv.error ? null
+    : [...primeiraEntrada.entries()].filter(([tel, t]) => t >= desdeLeads && t <= ateLeads && !interno.has(tel.slice(-8))).length;
   // vendas fechadas: as MESMAS da conversao do workshop (etapa Venda fechada, so do time: venda de numero nao conectado, como o do
   // Rai, so entra se o Closer/SDR do negocio for do time), de 26/11 em diante, um negocio = uma venda
   const vendasFechadas = new Set(fechadas.filter((v) => v.data >= FUNIL_DESDE).map(negocio)).size;
   const funil = [
-    { etapa: "Leads novos", n: leadsNovos, obs: "telefones únicos que chegaram no período (1ª mensagem), de qualquer número" },
+    { etapa: "Leads novos", n: leadsNovos, obs: "telefones que apareceram pela 1ª vez no CRM no período, em qualquer etapa (sem o funil Interno)" },
     { etapa: "Inscritos no workshop", n: inscritosCrm.filter((r) => r.data >= FUNIL_DESDE).length, obs: "etapa Inscrito no workshop" },
     { etapa: "Vieram ao workshop", n: vieram, obs: "etapa Veio ao workshop" },
     { etapa: "Diagnóstico agendado", n: conta(etapas, /reuniao_de_diagnostico$/), obs: "etapa Reunião de diagnóstico" },
