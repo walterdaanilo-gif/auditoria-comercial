@@ -51,7 +51,9 @@ export type VisaoGeralDados = {
   kpis: Partial<Record<QuadroId, Kpi>>;       // quadros pequenos (semretorno, primeira, nota, ...)
 };
 // Quadro pequeno: um numero grande com legenda. valor null = sem dado (a tela escreve "sem dado ainda")
-export type Kpi = { valor: string | null; sub: string; tom: Tom; selo?: string; pct?: number | null; lista?: LeadSemRetorno[]; funil?: EtapaFunil[] };
+// inscricoes: so o quadro Inscricoes do time (clicar abre todas, com quem inscreveu e de onde veio)
+export type Kpi = { valor: string | null; sub: string; tom: Tom; selo?: string; pct?: number | null; lista?: LeadSemRetorno[]; funil?: EtapaFunil[];
+  inscricoes?: { cliente: string; data: string; detalhe: string; em: string }[] };
 // Uma etapa do funil da Conversao total: n = cartoes/pessoas no periodo (null = sem dado ainda); obs = de onde vem
 export type EtapaFunil = { etapa: string; n: number | null; obs: string };
 // Leads sem retorno: quem e (clicar no quadro abre a lista)

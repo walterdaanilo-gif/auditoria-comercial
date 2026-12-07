@@ -232,7 +232,12 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
       : { valor: duracao(medio), sub: "a cada vez que o lead escreve · média do período", tom: medio <= 300 ? "ok" : medio <= 1800 ? "warn" : "bad" },
     ligacoes: { valor: inteiro(tot.atend), sub: `de ${inteiro(tot.lig)} ligações no período`, tom: "neutro" },
     conversas_time: contraMeta(conversasTime, metaConvDia),
-    marcacoes_time: contraMeta(marcacoesTime, metaMarcDia),
+    // clicar abre todas as inscricoes do time: CRM desde 25/11 (de qualquer responsavel) + conversa dos SDRs ate 24/11
+    marcacoes_time: { ...contraMeta(marcacoesTime, metaMarcDia), inscricoes: [
+      ...inscritosCrm.map((r) => ({ cliente: r.cliente || "—", dia: r.data,
+        detalhe: `${(r.vendedorId && nomeDe.get(r.vendedorId)) || "sem SDR"} · CRM${r.cortesia ? " · cortesia" : ""}${r.movidoPor ? ` · por ${r.movidoPor}` : ""}` })),
+      ...(insConversa ?? []).filter((a) => sdrIds.has(a.vendedor_id)).map((a) => ({ cliente: a.cliente || "—", dia: a.dia, detalhe: `${nomeDe.get(a.vendedor_id) ?? "—"} · Conversa` })),
+    ].sort((x, y) => y.dia.localeCompare(x.dia)).map(({ dia, ...r }) => ({ ...r, data: ddmm(dia), em: dia })) },
     convites: { valor: inteiro(resultados.convites.filter((id) => ids.has(id)).length), sub: "cupom 100%, Carbone ou cortesia · R$ 0", tom: "neutro" },
   };
 
