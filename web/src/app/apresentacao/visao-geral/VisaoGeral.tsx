@@ -336,7 +336,14 @@ function Faturamento({ d, q }: { d: VisaoGeralDados; q: QuadroCfg }) {
 
 // ---------------- por pessoa ----------------
 // compacto: card do SDR com follow-ups (4 blocos no card): letras um pouco menores para nada passar da borda
-function MetaBarra({ rotulo, v, meta, ritmoPct, compacto = false }: { rotulo: string; v: number; meta: number | null; ritmoPct: number; compacto?: boolean }) {
+function MetaBarra({ rotulo, v, meta, ritmoPct, compacto = false, bloco = false }: { rotulo: string; v: number; meta: number | null; ritmoPct: number; compacto?: boolean; bloco?: boolean }) {
+  // sem meta, no modelo das conversas e inscricoes (quadros do SDR 2): titulo em cima e o numero grande embaixo
+  if (meta == null && bloco) return (
+    <div style={{ display: "flex", flexDirection: "column", gap: compacto ? 3 : 6 }}>
+      <span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: compacto ? 17 : 19 }}>{rotulo}</span>
+      <span className="vl" style={{ fontSize: compacto ? 32 : 40 }}>{inteiro(v)}</span>
+    </div>
+  );
   // sem meta (ex.: reunioes agendadas): so o numero, na linha do titulo
   if (meta == null) return (
     <div className="row nw" style={{ alignItems: "baseline", gap: 8 }}><span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: compacto ? 17 : 19 }}>{rotulo}</span><div style={{ flex: 1 }} /><span className="vl" style={{ fontSize: compacto ? 32 : 40 }}>{inteiro(v)}</span></div>
@@ -551,9 +558,9 @@ function ListaMeta({ v, meta, modal, fechar }: { v: number; meta: number | null;
     </div>
   );
 }
-function QuadroMeta({ rotulo, v, meta, ritmoPct, compacto, modal }: { rotulo: string; v: number; meta: number | null; ritmoPct: number; compacto: boolean; modal: ModalMeta | null }) {
+function QuadroMeta({ rotulo, v, meta, ritmoPct, compacto, modal, bloco = false }: { rotulo: string; v: number; meta: number | null; ritmoPct: number; compacto: boolean; modal: ModalMeta | null; bloco?: boolean }) {
   const [aberto, setAberto] = useState(false);
-  const barra = <MetaBarra rotulo={rotulo} v={v} meta={meta} ritmoPct={ritmoPct} compacto={compacto} />;
+  const barra = <MetaBarra rotulo={rotulo} v={v} meta={meta} ritmoPct={ritmoPct} compacto={compacto} bloco={bloco} />;
   if (!modal) return barra; // sem a lista (erro ao ler): so o numero
   return (
     <>
@@ -585,7 +592,8 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
   const fup = !!p.followups && temItem(q, "followup");
   const reun = p.tipo === "closer" && !!p.reunioes && temItem(q, "reunioes");
   // 4 blocos (SDR: conversas, inscricoes, follow-ups e vendas; closer: reunioes, conversao, follow-ups e vendas): tudo um pouco mais junto
-  const compacto = (p.tipo === "sdr" && fup && temItem(q, "conversas") && temItem(q, "marcacoes")) || (reun && fup && temItem(q, "funil"));
+  // SDR 2: presenca, agendadas e realizadas no lugar de conversas e inscricoes (e sem vendas pagas)
+  const compacto = (p.tipo === "sdr" && fup && (!!p.sdr2 || (temItem(q, "conversas") && temItem(q, "marcacoes")))) || (reun && fup && temItem(q, "funil"));
   return (
     <div style={{ background: "var(--vg-caixa)", border: `1px solid ${C.linha}`, borderRadius: 16, padding: compacto ? "12px 20px" : "14px 20px", display: "flex", flexDirection: "column", justifyContent: "flex-start", gap: compacto ? 9 : 12, minWidth: 0, minHeight: 0 }}>
       <div className="row" style={{ gap: 12 }}>
@@ -593,8 +601,8 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
         <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}><span className="vl nw" style={{ fontSize: 28, overflow: "hidden", textOverflow: "ellipsis" }}>{p.nome}</span><span className="lb nw" style={{ fontSize: 13, color: C.mute }}>{p.tipo === "sdr" ? "SDR" : "Closer"}</span></div>
         {p.tipo === "closer" && temItem(q, "funil") && <><div style={{ flex: 1 }} /><Conversao c={conv} selo /></>}
       </div>
-      {p.conversas && temItem(q, "conversas") && <MetaBarra rotulo="Conversas trocadas" v={p.conversas.v} meta={p.conversas.meta} ritmoPct={ritmoPct} compacto={compacto} />}
-      {p.marcacoes && temItem(q, "marcacoes") && <QuadroMeta rotulo="Inscrições no workshop" v={p.marcacoes.v} meta={p.marcacoes.meta} ritmoPct={ritmoPct} compacto={compacto}
+      {p.conversas && !p.sdr2 && temItem(q, "conversas") && <MetaBarra rotulo="Conversas trocadas" v={p.conversas.v} meta={p.conversas.meta} ritmoPct={ritmoPct} compacto={compacto} />}
+      {p.marcacoes && !p.sdr2 && temItem(q, "marcacoes") && <QuadroMeta rotulo="Inscrições no workshop" v={p.marcacoes.v} meta={p.marcacoes.meta} ritmoPct={ritmoPct} compacto={compacto}
         modal={p.marcacoes.lista ? { titulo: `Inscrições no workshop · ${p.nome}`, sub: "no período · até 24/11 pela conversa (IA) · desde 25/11 pela etapa “Inscrito no workshop” do CRM", colDetalhe: "De onde veio",
           linhas: p.marcacoes.lista.map((l) => ({ cliente: l.cliente, data: l.data, detalhe: l.origem === "crm" ? `CRM${l.cortesia ? " · cortesia" : ""}${l.movidoPor ? ` · por ${l.movidoPor}` : ""}` : "Conversa", em: l.em })) } : null} />}
       {p.tipo === "closer" && p.agendadas && temItem(q, "agendadas") && <QuadroMeta rotulo="Reuniões agendadas" v={p.agendadas.v} meta={p.agendadas.meta} ritmoPct={ritmoPct} compacto={compacto}
@@ -603,7 +611,7 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
         modal={p.reunioes!.lista ? { titulo: `Reuniões realizadas · ${p.nome}`, sub: "cartões que entraram na etapa “Diagnóstico realizado” do CRM no período", linhas: p.reunioes!.lista } : null} />}
       {/* SDR 2: presenca no workshop e reunioes (etapas do funil Workshop), so o numero; clicar abre os cartoes */}
       {p.sdr2 && ([["Presença no workshop", "Veio ao workshop", p.sdr2.presenca], ["Reuniões agendadas", "Diagnóstico agendado", p.sdr2.agendadas], ["Reuniões realizadas", "Diagnóstico realizado", p.sdr2.realizadas]] as const).map(([rotulo, etapa, x]) =>
-        <QuadroMeta key={rotulo} rotulo={rotulo} v={x.v} meta={null} ritmoPct={ritmoPct} compacto={compacto}
+        <QuadroMeta key={rotulo} rotulo={rotulo} v={x.v} meta={null} ritmoPct={ritmoPct} compacto={compacto} bloco
           modal={{ titulo: `${rotulo} · ${p.nome}`, sub: `cartões que entraram na etapa “${etapa}” do CRM no período`, linhas: x.lista }} />)}
       {/* lado a lado so com cartao largo (ate 3 pessoas); com 4+ nao cabe e fica um embaixo do outro
           SDR e closer: follow-ups | leads sem retorno (a conversao do workshop do closer fica no canto, ao lado do nome) */}
