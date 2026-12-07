@@ -137,15 +137,8 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   const somaDe = (id: string) => ({ respostas: linhas.filter((l) => l.vendedor_id === id).reduce((s, l) => s + n(l.respostas), 0), marcacoes: inscricoesDe(id) });
   const metaConvDia = n(cfg.meta_sdr_conversas ?? 25), metaMarcDia = n(cfg.meta_sdr_marcacoes ?? 6);
   const metaConv = metaConvDia * diasUteisMes, metaMarc = metaMarcDia * diasUteisMes;
-  // metas do SDR 2 (Configuracoes): no Mes atual vale a do mes, senao a diaria x dias uteis do mes; em outro periodo, a diaria x dias
-  // uteis do periodo, senao a do mes proporcional aos dias uteis. Nenhuma das duas: null (a TV mostra so o numero)
-  const uteisDoMes = diasUteis(`${hoje.slice(0, 8)}01`, `${hoje.slice(0, 8)}${String(new Date(Date.UTC(ano, mes, 0)).getUTCDate()).padStart(2, "0")}`);
-  const metaSdr2 = (k: "presenca" | "agendadas" | "realizadas"): number | null => {
-    const dia = cfg[`meta_sdr2_${k}`], doMes = cfg[`meta_sdr2_${k}_mes`];
-    if (mensal && doMes != null) return n(doMes);
-    if (dia != null) return n(dia) * diasUteisMes;
-    return doMes != null && uteisDoMes ? Math.round((n(doMes) * diaUtil) / uteisDoMes) : null;
-  };
+  // metas do SDR 2 (Configuracoes): por dia util x dias uteis, igual as do SDR 1. Sem meta: null (a TV mostra so o numero)
+  const metaSdr2 = (k: "presenca" | "agendadas" | "realizadas"): number | null => (cfg[`meta_sdr2_${k}`] != null ? n(cfg[`meta_sdr2_${k}`]) * diasUteisMes : null);
   const metaReun = n(cfg.meta_closer_reunioes) * diasUteisMes; // Configuracoes: reunioes de implementacao por dia util
   // funil do closer: cada cartao conta uma vez por etapa no periodo (vai e volta de coluna nao repete)
   type Etapa = { conversa_id: string; vendedor_id: string | null; etapa: string; em: string; crm_conversas: { contato_nome: string | null; telefone: string | null } | null };

@@ -1127,7 +1127,7 @@ revoke all on public.diagnostico_turmas, public.diagnostico_avisos from anon, au
 
 -- =====================================================================
 -- Metas do SDR 2 (cartao da Wyllyanne na TV, 07/12/2026): presenca no workshop, reunioes agendadas e realizadas.
--- Diaria (por dia util) e mensal; com a mensal preenchida, ela vale para o mes. null = sem meta (so o numero).
+-- Por dia util (x dias uteis, igual as do SDR 1). null = sem meta (so o numero). As colunas *_mes nao sao usadas.
 -- =====================================================================
 alter table public.audit_settings
   add column if not exists meta_sdr2_presenca integer check (meta_sdr2_presenca is null or meta_sdr2_presenca between 0 and 1000),
