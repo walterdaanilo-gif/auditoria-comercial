@@ -228,8 +228,11 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
   const semHistorico = (v: CrmCruzado & { chat_id?: string | null; status?: string }) =>
     v.dia >= REGRA_ETAPAS_DESDE && !v.repetidaDe && v.status === "won" && !!v.chat_id && !rastreadas.has(v.chat_id) && !(etapasDoChat.get(v.chat_id)?.length);
 
+  // negocio aberto vazio (sem produto e sem valor) so entra se for de uma inscricao no workshop: e cortesia (R$ 0) e conta como
+  // inscrito. Antes ele era descartado e a inscricao sumia junto (ex.: Luanda Sabrina, 04/12/2026, paga no site)
   const negociosCrm = brutos
-    .filter((v) => v.status !== "open" || (Array.isArray(v.produtos) && v.produtos.length > 0) || (entradaDoNegocio.has(v.deal_id) && (v.valor_cents ?? 0) > 0))
+    .filter((v) => v.status !== "open" || (Array.isArray(v.produtos) && v.produtos.length > 0)
+      || (entradaDoNegocio.has(v.deal_id) && ((v.valor_cents ?? 0) > 0 || entradaDoNegocio.get(v.deal_id)!.etapa === "inscrito_no_workshop")))
     // negocio aberto nao tem dia de ganho: vale a data de venda do negocio, senao o dia em que o produto apareceu, senao a abertura
     .map((v) => {
       const e = entradaDoNegocio.get(v.deal_id);
