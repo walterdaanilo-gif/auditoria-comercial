@@ -37,17 +37,22 @@ export const comecaAntesDoMeioDia = (hora: string) => parseInt((hora || "16:00")
 
 // Tarefas de POP de um dia: cada workshop gera tarefas em (data do workshop + o). Evento antes das 12h: passos com
 // early = true andam 1 dia antes. Passos com o = null valem em cada dia do range (padrao: 7 dias antes ate o D0).
+// Dias do passo em relacao ao workshop (D-21 = -21, D+7 = 7). Mesma regra da rotina e do Gantt (Resultados).
+export function diasDoPasso(passo: Passo, ws: Workshop): number[] {
+  if (passo.o === null || passo.o === undefined) {
+    const [a, b] = passo.range ?? [-7, 0];
+    return Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  }
+  return [passo.o + (passo.early && comecaAntesDoMeioDia(ws.hora) ? -1 : 0)];
+}
+export const chaveDoPasso = (pop: Pop, passo: Passo, ws: Workshop) => `${pop.id}:${passo.id}:${ws.data}`;
+
 export function tarefasDoDia(dia: string, workshops: Workshop[], resp: Responsaveis): Tarefa[] {
   const out: Tarefa[] = [];
   for (const ws of workshops) {
-    const cedo = comecaAntesDoMeioDia(ws.hora);
     for (const pop of C.pops) for (const passo of pop.steps) {
-      let cai = false;
-      if (passo.o === null || passo.o === undefined) {
-        const [a, b] = passo.range ?? [-7, 0];
-        for (let k = a; k <= b && !cai; k++) cai = somarDias(ws.data, k) === dia;
-      } else cai = somarDias(ws.data, passo.o + (passo.early && cedo ? -1 : 0)) === dia;
-      if (cai) out.push({ chave: `${pop.id}:${passo.id}:${ws.data}`, pop, passo, ws, dono: donoDoPasso(pop, passo, resp) });
+      if (diasDoPasso(passo, ws).some((k) => somarDias(ws.data, k) === dia))
+        out.push({ chave: chaveDoPasso(pop, passo, ws), pop, passo, ws, dono: donoDoPasso(pop, passo, resp) });
     }
   }
   return out;
@@ -68,6 +73,10 @@ export function pessoaDoPerfil(nomePerfil: string | null | undefined): string | 
 export const BLOCO_DO_PASSO: Record<string, string> = {
   "COM010:*": "Confirmação de presença", // POP 10: confirmacao na inscricao, D-3, D-2, D-1, ligacao, lista, D0, remarcacao
   "EVE001:6": "Confirmação de presença", // POP 01 passo 6: rodar a regua anti-falta (e o POP 10)
+  "COM014:*": "Indicações / lead tráfego", // POP 14: link aos convidados dos participantes (SDR 1), do D+1 ao D+7
+  "CS015:1": "Agendamento e confirmação do diagnóstico", "CS015:2": "Agendamento e confirmação do diagnóstico",
+  "CS015:5": "Agendamento e confirmação do diagnóstico", "CS015:6": "Acompanhar diagnósticos do dia",
+  "CS015:7": "No-show do workshop e do diagnóstico", "CS015:8": "No-show do workshop e do diagnóstico",
 };
 // Subtarefas fixas de um bloco da rotina padrao, pelo nome do bloco (vale para toda pessoa que tem esse bloco).
 // Cada uma tem caixa propria; a chave salva e "r<n>:s<m>" (bloco n da rotina, subtarefa m). (gestao, 08/12/2026)
@@ -153,10 +162,13 @@ export function montarDia(pessoaId: string, dia: string, tarefas: Tarefa[]): Dia
 }
 
 // Na rotina diaria so entram atividades de POP de workshop que esta a 7 dias ou menos (do D-7 ao D0). Workshop mais
-// longe (10, 15, 21 dias) nao aparece na rotina; continua visivel no calendario das configuracoes. (gestao, 04/12/2026)
+// longe (10, 15, 21 dias) nao aparece na rotina; continua visivel no calendario das configuracoes e no Gantt de
+// Resultados, onde tambem se marca. (gestao, 04/12/2026) Depois do workshop, as tarefas do D+1 ao D+7 (POPs 14, 15, 16)
+// entram na rotina. (gestao, 08/12/2026)
 export const DIAS_ANTES_NA_ROTINA = 7;
+export const DIAS_DEPOIS_NA_ROTINA = 7;
 export function naRotinaDoDia(t: Tarefa, dia: string) {
   const [a, b] = [dia, t.ws.data].map((s) => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); });
   const faltam = Math.round((b - a) / 86400000);
-  return faltam >= 0 && faltam <= DIAS_ANTES_NA_ROTINA;
+  return faltam >= -DIAS_DEPOIS_NA_ROTINA && faltam <= DIAS_ANTES_NA_ROTINA;
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import FiltroPeriodo from "@/components/FiltroPeriodo";
 import { empresas, exigirGestor } from "@/lib/auth";
@@ -5,7 +6,9 @@ import { createClient } from "@/lib/supabase/server";
 import { fmtData, hojeBR } from "@/lib/format";
 import { lerPeriodo } from "@/lib/periodo";
 import { FORMAS, PRODUTOS, brlCompleto, contaNoFaturamento, listarResultados, rotuloForma, rotuloProduto, type Resultado } from "@/lib/resultados";
+import { iso, somarDias, type Responsaveis, type Workshop } from "@/lib/rotina/regras";
 import { criarVenda, removerVenda, restaurarVenda, salvarVenda } from "./actions";
+import GanttWorkshop from "./GanttWorkshop";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Resultados · Cabueta do Elon Musk" };
@@ -14,9 +17,10 @@ const sel = "input !py-1.5";
 
 // Resultados: as vendas em dinheiro do periodo (as ganhas no CRM, as que a IA detectou, com ajustes, e as lancadas a mao), sem duplicar.
 // E a mesma lista que o faturamento da TV soma: mudou aqui, muda la.
-export default async function Resultados({ searchParams: spP }: { searchParams: Promise<{ p?: string; de?: string; ate?: string; ok?: string; erro?: string }> }) {
+export default async function Resultados({ searchParams: spP }: { searchParams: Promise<{ p?: string; de?: string; ate?: string; ok?: string; erro?: string; aba?: string; ws?: string }> }) {
   const sp = await spP;
   const perfil = await exigirGestor();
+  if (sp.aba === "gantt") return <AbaGantt wsSel={sp.ws} />;
   const { atual } = await empresas(perfil);
   const db = await createClient();
   const periodo = lerPeriodo(sp, "mes");
@@ -45,6 +49,7 @@ export default async function Resultados({ searchParams: spP }: { searchParams: 
 
   return (
     <div className="space-y-5">
+      <Abas aba="vendas" />
       <div><h1 className="page-title">Resultados</h1>
         <p className="page-sub">As vendas em dinheiro do período: as ganhas no CRM, as que a IA detectou nas conversas e as que você lança à mão, cada uma contada uma vez. Esta lista é a que o faturamento da TV soma: se você corrigir um valor ou adicionar uma venda aqui, a TV acompanha.</p></div>
       {sp.erro && <p className="card border-bad text-sm text-bad">{sp.erro}</p>}
@@ -149,6 +154,41 @@ export default async function Resultados({ searchParams: spP }: { searchParams: 
         </table>
       </div>
       <p className="text-xs text-mute">As vendas ganhas no CRM entram sozinhas (a cada 15 minutos) com o produto do CRM. Cada venda conta uma vez: se a mesma venda aparece na conversa ou foi lançada à mão, vale a do CRM. Imersão, Plataforma ou In-company que só aparece na conversa espera o lançamento no CRM para somar. A venda da IA mostra o cliente pelo nome do contato no WhatsApp. A IA não lê empresa nem forma de pagamento: preencha em Editar. Convites do workshop (cupom R$ 0) não entram, porque não são venda em dinheiro.</p>
+    </div>
+  );
+}
+
+// Abas de Resultados: Vendas (a lista de sempre) e Gantt do workshop (POPs do D-21 ao D+7, pelas marcacoes da Rotina vendedor)
+function Abas({ aba }: { aba: "vendas" | "gantt" }) {
+  const item = (id: "vendas" | "gantt", href: string, texto: string) => (
+    <Link href={href} className={`border-b-2 px-3 py-2 text-sm ${aba === id ? "border-brand font-bold" : "border-transparent text-mute hover:text-ink"}`}>{texto}</Link>
+  );
+  return <nav className="flex gap-2 border-b border-line">{item("vendas", "/resultados", "Vendas")}{item("gantt", "/resultados?aba=gantt", "Gantt do workshop")}</nav>;
+}
+
+async function AbaGantt({ wsSel }: { wsSel?: string }) {
+  const db = await createClient();
+  const hoje = iso(new Date());
+  const [rWs, rResp] = await Promise.all([
+    db.from("rotina_workshops").select("data,hora_inicio").order("data"),
+    db.from("rotina_responsaveis").select("pop_id,passo_id,pessoa_id"),
+  ]);
+  const workshops: Workshop[] = (rWs.data ?? []).map((w: { data: string; hora_inicio: string }) => ({ data: w.data, hora: String(w.hora_inicio).slice(0, 5) }));
+  const resp: Responsaveis = Object.fromEntries((rResp.data ?? []).map((r: { pop_id: string; passo_id: number; pessoa_id: string }) => [`${r.pop_id}:${r.passo_id}`, r.pessoa_id]));
+  // workshop aberto: o escolhido; senao o proximo (de hoje em diante); senao o ultimo
+  const ws = workshops.find((w) => w.data === wsSel) ?? workshops.find((w) => w.data >= hoje) ?? workshops[workshops.length - 1] ?? null;
+  // marcacoes desse workshop: as chaves de passo de POP terminam na data do workshop ("EVE001:3:2026-12-14")
+  const rFeitos = ws ? await db.from("rotina_tarefas_feitas").select("data,chave").like("chave", `%:${ws.data}`)
+    .gte("data", somarDias(ws.data, -21)).lte("data", somarDias(ws.data, 7)).limit(10000) : { data: [], error: null };
+  const erro = rWs.error ?? rResp.error ?? rFeitos.error;
+  const feitos = ((rFeitos.data ?? []) as { data: string; chave: string }[]).map((f) => `${f.data}|${f.chave}`);
+  return (
+    <div className="space-y-5">
+      <Abas aba="gantt" />
+      <div><h1 className="page-title">Gantt do workshop</h1>
+        <p className="page-sub">Os passos dos POPs do workshop numa linha do tempo, do D-21 ao D+7, pintados pelo que foi marcado na Rotina vendedor. Escolha o workshop para acompanhar a edição.</p></div>
+      {erro ? <p className="card border-bad text-sm text-bad">As tabelas da Rotina vendedor não abriram. Rode supabase/rotina_vendedor.sql no SQL Editor.</p>
+        : <GanttWorkshop hoje={hoje} workshops={workshops} ws={ws} resp={resp} feitos={feitos} />}
     </div>
   );
 }

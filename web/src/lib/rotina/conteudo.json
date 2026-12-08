@@ -284,6 +284,414 @@
    ]
   },
   {
+   "id": "EVE003",
+   "code": "WED.EVE.003",
+   "nome": "Receber e fazer o check-in",
+   "resp": "SDR de confirmação",
+   "quando": "D0, das 15h às 16h (recepção abre 1h antes)",
+   "steps": [
+    {
+     "id": 1,
+     "t": "Abra a recepção às 15h em ponto, com a música de recepção.",
+     "role": "SDR de confirmação",
+     "o": 0,
+     "mata": true,
+     "proof": "foto",
+     "when": "D0 15h",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 2,
+     "t": "Confira o nome de cada participante na planilha de controle e marque a presença.",
+     "role": "SDR de confirmação",
+     "o": 0,
+     "mata": true,
+     "proof": "lista de presença",
+     "when": "D0 15h às 16h",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 3,
+     "t": "O SDR leva a pessoa até a cadeira.",
+     "role": "SDR de confirmação",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 15h às 16h",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 4,
+     "t": "Ofereça café e água na chegada.",
+     "role": "ASG de copa e limpeza",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 15h às 16h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 5,
+     "t": "Às 16h30, envie \"sentimos sua falta\" aos ausentes e avise o anfitrião.",
+     "role": "SDR de confirmação",
+     "o": 0,
+     "mata": true,
+     "proof": "envio registrado",
+     "when": "D0 16h30",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": "Sem culpa e com oferta de remarcar."
+    },
+    {
+     "id": 6,
+     "t": "Registre quem chegou depois das 16h15.",
+     "role": "SDR de confirmação",
+     "o": 0,
+     "mata": false,
+     "proof": "número",
+     "when": "D0 depois das 16h15",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": ""
+    }
+   ],
+   "erra": [
+    "Se o QR não ler → busque pelo nome na lista → se não estiver na lista, chame a Gerente de Eventos antes de liberar."
+   ]
+  },
+  {
+   "id": "EVE004",
+   "code": "WED.EVE.004",
+   "nome": "Conduzir o dia do workshop",
+   "resp": "Condutor de palco",
+   "quando": "D0, das 16h às 20h",
+   "steps": [
+    {
+     "id": 1,
+     "t": "Abra o evento com a música de abertura: música ambiente para recepcionar o pessoal.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 16h às 20h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 2,
+     "t": "Deixe na tela de início o Wi-Fi, o check-in e o link do sistema.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": true,
+     "proof": "",
+     "when": "D0 16h às 20h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 3,
+     "t": "Apresente quem conduz o workshop.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 16h às 20h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 4,
+     "t": "Faça a apresentação da turma.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 16h às 20h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 5,
+     "t": "Faça a introdução e a contextualização do conteúdo.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 16h às 20h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 6,
+     "t": "Faça as demonstrações.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 16h às 20h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 7,
+     "t": "Conduza as dinâmicas com música de fundo: demonstração, construção e apresentação do que foi construído.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": true,
+     "proof": "",
+     "when": "D0 16h às 20h",
+     "owner": "definir",
+     "early": false,
+     "why": "Se a agenda apertar, corte conteúdo, nunca a construção."
+    },
+    {
+     "id": 8,
+     "t": "Rode o POP WED.COM.011 (marcar, avaliar e indicar).",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": true,
+     "proof": "painel do sistema",
+     "when": "D0 16h às 20h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 9,
+     "t": "Apresente os produtos.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 16h às 20h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 10,
+     "t": "Encerre o workshop.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 16h às 20h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    }
+   ],
+   "erra": [
+    "Se o bloco atrasar mais de 10 min → corte o conteúdo do Bloco 1 ou 5, nunca a construção → registre a exceção."
+   ]
+  },
+  {
+   "id": "EVE007",
+   "code": "WED.EVE.007",
+   "nome": "Registrar o evento em foto e depoimento",
+   "resp": "Fotógrafo",
+   "quando": "D0, das 14h30 às 20h30; envio até 12h do D+1",
+   "steps": [
+    {
+     "id": 1,
+     "t": "Cumpra a lista de 10 fotos da página do evento.",
+     "role": "Fotógrafo",
+     "o": 0,
+     "mata": true,
+     "proof": "pasta de fotos",
+     "when": "D0 14h30 às 20h30",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 2,
+     "t": "Fotografe cada participante trabalhando, sem dado sensível na tela.",
+     "role": "Fotógrafo",
+     "o": 0,
+     "mata": true,
+     "proof": "30 fotos",
+     "when": "D0 14h30 às 20h30",
+     "owner": "definir",
+     "early": false,
+     "why": "É a foto do toque T1."
+    },
+    {
+     "id": 3,
+     "t": "Grave 3 a 5 depoimentos de 30 a 60 s no letreiro.",
+     "role": "Fotógrafo",
+     "o": 0,
+     "mata": false,
+     "proof": "vídeos",
+     "when": "D0 14h30 às 20h30",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 4,
+     "t": "Colete a autorização de imagem de quem gravou depoimento.",
+     "role": "Fotógrafo",
+     "o": 0,
+     "mata": true,
+     "proof": "termo assinado",
+     "when": "D0 14h30 às 20h30",
+     "owner": "definir",
+     "early": false,
+     "why": "Sem autorização, o vídeo não é usado."
+    },
+    {
+     "id": 5,
+     "t": "Nomeie as fotos com o nome do participante.",
+     "role": "Fotógrafo",
+     "o": 0,
+     "mata": false,
+     "proof": "pasta",
+     "when": "D0 14h30 às 20h30",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 6,
+     "t": "Separe as 5 melhores fotos para o marketing e o relatório do anfitrião.",
+     "role": "Fotógrafo",
+     "o": 0,
+     "mata": false,
+     "proof": "pasta",
+     "when": "D0 14h30 às 20h30",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 7,
+     "t": "Envie a prévia até 23h do D0 e o restante até 12h do D+1.",
+     "role": "Fotógrafo",
+     "o": 1,
+     "mata": false,
+     "proof": "link",
+     "when": "prévia até 23h do D0, resto até 12h do D+1",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    }
+   ],
+   "erra": [
+    "Se a tela mostrar dado de cliente → refaça a foto → se não der, descarte a imagem."
+   ]
+  },
+  {
+   "id": "EVE009",
+   "code": "WED.EVE.009",
+   "nome": "Fechar a edição e desmontar",
+   "resp": "Produtor do evento",
+   "quando": "D0, das 20h30 às 21h",
+   "steps": [
+    {
+     "id": 1,
+     "t": "Recolha réguas, microfones, cabos, plaquinhas e passador de slide.",
+     "role": "Técnico de som e telão",
+     "o": 0,
+     "mata": true,
+     "proof": "foto",
+     "when": "D0 20h30 às 21h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 2,
+     "t": "Arrume minimamente a sala: organize as cadeiras.",
+     "role": "Produtor do evento",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 20h30 às 21h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 3,
+     "t": "Desça e desmonte o coffee que sobrou.",
+     "role": "Produtor do evento",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 20h30 às 21h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 4,
+     "t": "Desligue o ar-condicionado, as TVs e o som.",
+     "role": "Produtor do evento",
+     "o": 0,
+     "mata": true,
+     "proof": "",
+     "when": "D0 20h30 às 21h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 5,
+     "t": "Desligue as luzes cênicas e as normais.",
+     "role": "Produtor do evento",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 20h30 às 21h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 6,
+     "t": "Coloque os microfones e os adaptadores para carregar.",
+     "role": "Técnico de som e telão",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 20h30 às 21h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 7,
+     "t": "Deixe a sala limpa e as lixeiras vazias.",
+     "role": "ASG de copa e limpeza",
+     "o": 0,
+     "mata": true,
+     "proof": "foto",
+     "when": "D0 20h30 às 21h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    }
+   ],
+   "erra": [
+    "Se faltar dado de venda → peça ao consultor até 22h → se não vier, registre a exceção."
+   ]
+  },
+  {
    "id": "COM010",
    "code": "WED.COM.010",
    "nome": "Confirmar presença e reduzir faltas (POP 10)",
@@ -398,6 +806,510 @@
    "erra": [
     "Menos de 80% responderam CONFIRMADO até o fim do D-1: ligar no mesmo dia para cada um que falta; abaixo de 24 confirmados, avisar a Gerente de Eventos para acionar a lista de espera.",
     "Número da SDR caiu ou foi bloqueado: outra SDR assume os envios pelo próprio número; registrar a exceção."
+   ]
+  },
+  {
+   "id": "COM011",
+   "code": "WED.COM.011",
+   "nome": "Fazer o pitch da sessão individual no palco",
+   "resp": "Condutor de palco",
+   "quando": "D0, depois das dinâmicas e antes dos produtos",
+   "steps": [
+    {
+     "id": 1,
+     "t": "Mostre o mural da turma: as peças que a sala construiu, cada uma com a marca de uma empresa daqui.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": false,
+     "proof": "foto do mural",
+     "when": "D0 no palco",
+     "owner": "definir",
+     "early": false,
+     "why": "Mostre antes de falar de qualquer próximo passo: a sala vê o próprio resultado."
+    },
+    {
+     "id": 2,
+     "t": "Diga que a primeira trava aparece na segunda-feira, quando a pessoa está sozinha.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 no palco",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 3,
+     "t": "Faça as 3 perguntas à sala: quem saiu com peça pronta com a própria marca, quem travou e quem foi destravado em menos de 2 minutos.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": false,
+     "proof": "contagem das respostas",
+     "when": "D0 no palco",
+     "owner": "definir",
+     "early": false,
+     "why": "Faça uma pergunta de cada vez e anote quantas mãos subiram."
+    },
+    {
+     "id": 4,
+     "t": "Mostre o método PLANO: hoje a sala fez o P, o L e o A; faltam o N e o O, que acontecem na sessão individual.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": false,
+     "proof": "",
+     "when": "D0 no palco",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 5,
+     "t": "Apresente a sessão individual: 1 hora, na Weevo, com um especialista, só sobre o negócio da pessoa. Diga que ela faz parte do workshop.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": true,
+     "proof": "checklist de falas",
+     "when": "D0 no palco",
+     "owner": "definir",
+     "early": false,
+     "why": "Fale as 3 partes: você traz o negócio, N de Nicho (o setor) e O de Orientação (curto e longo prazo)."
+    },
+    {
+     "id": 6,
+     "t": "Peça que cada pessoa marque a sessão individual no Hub agora, escolhendo o melhor dia e horário.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": true,
+     "proof": "agendamentos no Hub",
+     "when": "D0 no palco",
+     "owner": "definir",
+     "early": false,
+     "why": "Marcar na hora, antes de sair, é o que a faixa no topo da tela do Hub conduz."
+    },
+    {
+     "id": 7,
+     "t": "Peça que cada pessoa avalie o workshop no Hub, com a nota e o porquê.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": true,
+     "proof": "avaliações no Hub",
+     "when": "D0 no palco",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 8,
+     "t": "Peça que cada pessoa indique no Hub até 3 pessoas que se beneficiariam do workshop.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": false,
+     "proof": "indicações no Hub",
+     "when": "D0 no palco",
+     "owner": "definir",
+     "early": false,
+     "why": "Indicar é opcional: zero, uma, duas ou três pessoas."
+    },
+    {
+     "id": 9,
+     "t": "Anote no painel do Hub quantos participantes marcaram a sessão individual antes de a sala sair.",
+     "role": "Condutor de palco",
+     "o": 0,
+     "mata": false,
+     "proof": "painel do Hub",
+     "when": "D0 no palco",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    }
+   ],
+   "erra": [
+    "Se alguém não conseguir marcar a sessão no Hub → chame o consultor para ajudar na hora → se não resolver, anote o nome e o contato para a SDR de confirmação marcar no dia seguinte."
+   ]
+  },
+  {
+   "id": "COM014",
+   "code": "WED.COM.014",
+   "nome": "Entregar o link aos convidados dos participantes",
+   "resp": "SDR",
+   "quando": "D+1 às 9h30 e cadência de D1, D3 e D5",
+   "steps": [
+    {
+     "id": 1,
+     "t": "Confira se a automação criou o card em Lead Novo e mandou o link às 9h30. Se não mandou, envie.",
+     "role": "SDR de confirmação",
+     "o": 1,
+     "mata": true,
+     "proof": "envio",
+     "when": "D+1 9h30",
+     "owner": "daniel",
+     "early": false,
+     "why": "Ela cria o card no número do Daniel e manda o link com o nome de quem indicou. Parceiro é outro caminho."
+    },
+    {
+     "id": 2,
+     "t": "Ligue pelo WhatsApp. Se não atender, mande a mensagem da cadência.",
+     "role": "SDR de confirmação",
+     "o": 1,
+     "mata": false,
+     "proof": "ligação registrada",
+     "when": "D+1",
+     "owner": "daniel",
+     "early": false,
+     "why": "Cite quem indicou. Ângulo pelo último dígito do telefone: 0 a 2 A, 3 e 4 B, 5 e 6 C, 7 a 9 D. Registre no CRM."
+    },
+    {
+     "id": 3,
+     "t": "Fale o presente de R$ 600: de R$ 797 por R$ 197.",
+     "role": "SDR de confirmação",
+     "o": 1,
+     "mata": true,
+     "proof": "mensagem enviada",
+     "when": "D+1",
+     "owner": "daniel",
+     "early": false,
+     "why": "Cite quem indicou e a data em que vence. Só esta condição existe: sem convite, paga R$ 797."
+    },
+    {
+     "id": 4,
+     "t": "Mova o card: interessado ou perdido.",
+     "role": "SDR de confirmação",
+     "o": 1,
+     "mata": false,
+     "proof": "etapa no CRM",
+     "when": "D+1",
+     "owner": "daniel",
+     "early": false,
+     "why": "Com interesse: Interessado no Workshop. Sem interesse: Perdido (sem interesse)."
+    },
+    {
+     "id": 5,
+     "t": "Sem resposta, repita no D1 e no D3 e despeça-se no D5.",
+     "role": "SDR de confirmação",
+     "o": null,
+     "mata": false,
+     "proof": "toques no CRM",
+     "when": "D1, D3 e D5",
+     "owner": "daniel",
+     "early": false,
+     "why": "Cada tentativa é ligação mais mensagem. A despedida sai antes de o convite vencer.",
+     "range": [
+      1,
+      5
+     ]
+    },
+    {
+     "id": 6,
+     "t": "Quando pagar ou preencher o formulário, mova para Inscrito.",
+     "role": "SDR de confirmação",
+     "o": null,
+     "mata": true,
+     "proof": "etapa no CRM",
+     "when": "quando pagar ou preencher",
+     "owner": "daniel",
+     "early": false,
+     "why": "Inscrição só vale com pagamento ou formulário. Depois segue para a confirmação de presença.",
+     "range": [
+      1,
+      7
+     ]
+    },
+    {
+     "id": 7,
+     "t": "Toda segunda, avise quem indicou como está cada convidado.",
+     "role": "SDR de confirmação",
+     "o": null,
+     "mata": false,
+     "proof": "envio",
+     "when": "toda segunda",
+     "owner": "daniel",
+     "early": false,
+     "why": "",
+     "range": [
+      1,
+      7
+     ]
+    },
+    {
+     "id": 8,
+     "t": "Quando chegar em Veio ao Workshop, agradeça a quem indicou.",
+     "role": "SDR de confirmação",
+     "o": null,
+     "mata": false,
+     "proof": "envio",
+     "when": "quando chegar em Veio ao Workshop",
+     "owner": "daniel",
+     "early": false,
+     "why": "A etapa muda sozinha no fim do workshop.",
+     "range": [
+      1,
+      7
+     ]
+    },
+    {
+     "id": 9,
+     "t": "Registre a taxa de reposição da edição.",
+     "role": "SDR de confirmação",
+     "o": 7,
+     "mata": true,
+     "proof": "número",
+     "when": "D+7",
+     "owner": "daniel",
+     "early": false,
+     "why": "Convites com número × conversão do convite."
+    }
+   ],
+   "erra": [
+    "Se a automação não enviar às 9h30 → envie o link na hora e avise quem cuida do CRM. Se o convidado não responder até a despedida do D5 → avise quem indicou e o card segue para a reativação em 30 dias."
+   ]
+  },
+  {
+   "id": "CS015",
+   "code": "WED.CS.015",
+   "nome": "Evitar faltas no diagnóstico",
+   "resp": "SDR de confirmação",
+   "quando": "Da marcação até o dia do diagnóstico (D+1 ao D+7)",
+   "steps": [
+    {
+     "id": 1,
+     "t": "Confira quem marcou o diagnóstico. Quem não marcou, ligue, marque a data e mova o card para Diagnóstico agendado.",
+     "role": "SDR de confirmação",
+     "o": null,
+     "mata": true,
+     "proof": "etapa no CRM",
+     "when": "D+1 ao D+7",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": "A automação só vale para quem preencheu. Sem data, o card fica em Veio ao Workshop.",
+     "range": [
+      1,
+      7
+     ]
+    },
+    {
+     "id": 2,
+     "t": "Para quem preencheu, confira se a automação moveu o card e mandou a confirmação. Se não, faça na hora.",
+     "role": "SDR de confirmação",
+     "o": null,
+     "mata": true,
+     "proof": "etapa e envio no CRM",
+     "when": "D+1 ao D+7",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": "É a automação Anti no-show 8. O horário dela ainda está em ajuste com o Arthur.",
+     "range": [
+      1,
+      7
+     ]
+    },
+    {
+     "id": 3,
+     "t": "Ligue para cada detrator (0 a 6) em até 48h.",
+     "role": "Dono do processo",
+     "o": null,
+     "mata": true,
+     "proof": "registro",
+     "when": "até 48h",
+     "owner": "definir",
+     "early": false,
+     "why": "Faça em paralelo com o passo 1.",
+     "range": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": 4,
+     "t": "Pergunte a cada neutro (7 e 8) o que faltou para 10.",
+     "role": "SDR de confirmação",
+     "o": null,
+     "mata": false,
+     "proof": "registro",
+     "when": "até 48h",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": "Faça em paralelo com o passo 1.",
+     "range": [
+      1,
+      2
+     ]
+    },
+    {
+     "id": 5,
+     "t": "Quem não confirmou ou pediu para remarcar: mova para Diagnóstico reagendado, com a nova data.",
+     "role": "SDR de confirmação",
+     "o": null,
+     "mata": false,
+     "proof": "etapa no CRM",
+     "when": "quando pedir",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": "Com a nova data, volta ao pedido de confirmação.",
+     "range": [
+      1,
+      7
+     ]
+    },
+    {
+     "id": 6,
+     "t": "No dia, quem veio vai para Diagnóstico realizado, com o valor total preenchido.",
+     "role": "SDR de confirmação",
+     "o": null,
+     "mata": true,
+     "proof": "etapa no CRM",
+     "when": "no dia do diagnóstico",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": "Valor total vazio devolve o card para Diagnóstico agendado e não abre o card do Walter.",
+     "range": [
+      1,
+      7
+     ]
+    },
+    {
+     "id": 7,
+     "t": "Quem faltou vai para Noshow diagnóstico. Pergunte o motivo da falta.",
+     "role": "SDR de confirmação",
+     "o": null,
+     "mata": false,
+     "proof": "etapa no CRM",
+     "when": "no dia do diagnóstico",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": "",
+     "range": [
+      1,
+      7
+     ]
+    },
+    {
+     "id": 8,
+     "t": "Se justificou, remarque. Se não justificou ou foi o 4º no-show, mova para Perdido.",
+     "role": "SDR de confirmação",
+     "o": null,
+     "mata": true,
+     "proof": "etapa no CRM",
+     "when": "depois do no-show",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": "Regra do Raí: até 3 remarcações por pessoa.",
+     "range": [
+      1,
+      7
+     ]
+    },
+    {
+     "id": 9,
+     "t": "Registre a taxa de comparecimento ao diagnóstico da edição.",
+     "role": "SDR de confirmação",
+     "o": 7,
+     "mata": false,
+     "proof": "número",
+     "when": "D+7",
+     "owner": "wyllyanne",
+     "early": false,
+     "why": "Compareceram ÷ diagnósticos agendados. Só medir, sem meta por enquanto."
+    }
+   ],
+   "erra": [
+    "Se o participante não confirmar → ligue no mesmo dia → se ele pedir, mova para Diagnóstico reagendado. Se faltar → Noshow diagnóstico → justificou: remarque; não justificou ou 4º no-show: Perdido."
+   ]
+  },
+  {
+   "id": "GES016",
+   "code": "WED.GES.016",
+   "nome": "Fazer a retrospectiva da edição",
+   "resp": "Dono do processo",
+   "quando": "D+1 às 17h (no máximo D+2), 30 min",
+   "steps": [
+    {
+     "id": 1,
+     "t": "Abra com os números: presença, avaliações, sessões marcadas, indicações, diagnósticos agendados e exceções.",
+     "role": "Dono do processo",
+     "o": 1,
+     "mata": true,
+     "proof": "painel",
+     "when": "D+1 17h",
+     "owner": "definir",
+     "early": false,
+     "why": "Sessões, avaliações e indicações vêm do painel do Hub. Os diagnósticos vêm do CRM."
+    },
+    {
+     "id": 2,
+     "t": "Pergunte: o que era para acontecer?",
+     "role": "Dono do processo",
+     "o": 1,
+     "mata": false,
+     "proof": "",
+     "when": "D+1 17h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 3,
+     "t": "Pergunte: o que aconteceu de verdade?",
+     "role": "Dono do processo",
+     "o": 1,
+     "mata": false,
+     "proof": "",
+     "when": "D+1 17h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 4,
+     "t": "Pergunte: por que a diferença? Use 5 porquês no processo, nunca na pessoa.",
+     "role": "Dono do processo",
+     "o": 1,
+     "mata": true,
+     "proof": "ata",
+     "when": "D+1 17h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 5,
+     "t": "Decida o que muda, com dono e prazo.",
+     "role": "Dono do processo",
+     "o": 1,
+     "mata": true,
+     "proof": "atividades criadas",
+     "when": "D+1 17h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 6,
+     "t": "Diga se o POP muda (versão MAJOR ou MINOR).",
+     "role": "Dono do processo",
+     "o": 1,
+     "mata": false,
+     "proof": "ata",
+     "when": "D+1 17h",
+     "owner": "definir",
+     "early": false,
+     "why": ""
+    },
+    {
+     "id": 7,
+     "t": "Feche a ata no sistema antes de sair.",
+     "role": "Dono do processo",
+     "o": 1,
+     "mata": true,
+     "proof": "ata publicada",
+     "when": "D+1 17h",
+     "owner": "definir",
+     "early": false,
+     "why": "Ata com: números, o que era e o que foi, a causa, o que muda (dono e prazo) e se o POP muda."
+    }
+   ],
+   "erra": [
+    "Se a mesma exceção aparecer em 2 edições → o passo do POP é reescrito e o time é retreinado."
    ]
   }
  ],
