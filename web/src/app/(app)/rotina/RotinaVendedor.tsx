@@ -120,6 +120,14 @@ export default function RotinaVendedor(props: Props) {
   );
 }
 
+// tarefas de POP separadas por workshop (cada data no seu bloquinho), do workshop mais proximo para o mais distante
+function porWorkshop(tarefas: Tarefa[]): [Workshop, Tarefa[]][] {
+  const m = new Map<string, [Workshop, Tarefa[]]>();
+  for (const t of tarefas) { const k = t.ws.data + " " + t.ws.hora; if (!m.has(k)) m.set(k, [t.ws, []]); m.get(k)![1].push(t); }
+  return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, v]) => v);
+}
+const rotuloWs = (ws: Workshop) => { const [y, mo, d] = ws.data.split("-").map(Number); return `Workshop ${SEMANA[new Date(y, mo - 1, d).getDay()]} ${br(ws.data).slice(0, 5)} às ${ws.hora}`; };
+
 function Caixa({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
   return (
     <label className="flex cursor-pointer items-start gap-3 border-t border-line py-3 first:border-t-0">
@@ -131,12 +139,21 @@ function Caixa({ on, onChange, children }: { on: boolean; onChange: (v: boolean)
 const Mata = () => <span className="chip border-bad/40 bg-bad/10 text-bad">● MATA</span>;
 
 function ListaTarefas({ tarefas, feito, marcar }: { tarefas: Tarefa[]; feito: (c: string) => boolean; marcar: (c: string, v: boolean) => void }) {
+  return <>{porWorkshop(tarefas).map(([ws, ts]) => (
+    <div key={ws.data + ws.hora} className="mt-3 rounded-xl border border-line px-3 pb-1 pt-2">
+      <h4 className="text-sm font-bold text-warn">{rotuloWs(ws)} <span className="font-normal text-mute">· {ts.filter((t) => feito(t.chave)).length} de {ts.length} feitas</span></h4>
+      <ItensPop tarefas={ts} feito={feito} marcar={marcar} />
+    </div>
+  ))}</>;
+}
+
+function ItensPop({ tarefas, feito, marcar }: { tarefas: Tarefa[]; feito: (c: string) => boolean; marcar: (c: string, v: boolean) => void }) {
   let ultimo = "";
   return <>{tarefas.map((t) => {
-    const grupo = t.pop.id + t.ws.data, cab = grupo !== ultimo; ultimo = grupo;
+    const cab = t.pop.id !== ultimo; ultimo = t.pop.id;
     return (
       <div key={t.chave}>
-        {cab && <h4 className="mt-3 text-sm font-bold">{t.pop.code} · {t.pop.nome} (workshop de {br(t.ws.data)})</h4>}
+        {cab && <h5 className="mt-2 text-xs font-semibold uppercase tracking-wider text-mute">{t.pop.code} · {t.pop.nome}</h5>}
         <Caixa on={feito(t.chave)} onChange={(v) => marcar(t.chave, v)}>
           <div>{t.passo.t}</div>
           <div className="mt-1 flex flex-wrap gap-1">
@@ -156,7 +173,7 @@ function Subtarefa({ t, feito, marcar }: { t: Tarefa; feito: (c: string) => bool
     <Caixa on={feito(t.chave)} onChange={(v) => marcar(t.chave, v)}>
       <div className="text-sm">{t.passo.t}</div>
       <div className="mt-1 flex flex-wrap gap-1">
-        <span className="chip border-line text-mute">{t.pop.code} · workshop {br(t.ws.data)}</span>
+        <span className="chip border-line text-mute">{t.pop.code}</span>
         <span className="chip border-line text-mute">{t.passo.when}</span>
         {t.passo.mata && <Mata />}
         {t.passo.proof && <span className="chip border-line text-mute">prova: {t.passo.proof}</span>}
@@ -192,8 +209,7 @@ function Coluna({ pessoaId, rotulo, dia, tarefas, feito, marcar }: { pessoaId: s
             <div className="text-sm text-mute">{b.oque}</div>
           </>
         );
-        const id = b.chave ?? b.nome, aberto = abertos.has(id);
-        const feitas = b.subs.filter((t) => feito(t.chave)).length;
+        const id = b.chave ?? b.nome;
         return (
           <div key={id} className="border-t border-line first:border-t-0">
             {b.chave ? <Caixa on={feito(b.chave)} onChange={(v) => marcar(b.chave!, v)}>{cab}</Caixa> : <div className="py-3">{cab}</div>}
@@ -203,19 +219,26 @@ function Coluna({ pessoaId, rotulo, dia, tarefas, feito, marcar }: { pessoaId: s
               </div>
             )}
             {b.subs.length > 0 && (
-              <div className="mb-3 ml-8">
-                {/* atividades do bloco recolhidas por padrao: so o nome da macroetapa e quantas atividades tem */}
-                <button type="button" onClick={() => alternar(id)} aria-expanded={aberto}
-                  className="flex items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/5 px-2.5 py-1 text-xs font-semibold text-warn hover:bg-warn/10">
-                  {aberto ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                  {b.subs.length} {b.subs.length === 1 ? "atividade" : "atividades"} · {feitas} {feitas === 1 ? "feita" : "feitas"}
-                  <span className="font-normal text-mute">({aberto ? "esconder" : "ver"})</span>
-                </button>
-                {aberto && (
-                  <div className="mt-1 border-l-2 border-warn/40 pl-3">
-                    {b.subs.map((t) => <Subtarefa key={t.chave} t={t} feito={feito} marcar={marcar} />)}
-                  </div>
-                )}
+              <div className="mb-3 ml-8 space-y-1.5">
+                {/* atividades do bloco separadas por workshop, cada uma recolhida por padrao: data do workshop e quantas atividades tem */}
+                {porWorkshop(b.subs).map(([ws, ts]) => {
+                  const gid = `${id}|${ws.data}|${ws.hora}`, aberto = abertos.has(gid), feitas = ts.filter((t) => feito(t.chave)).length;
+                  return (
+                    <div key={gid}>
+                      <button type="button" onClick={() => alternar(gid)} aria-expanded={aberto}
+                        className="flex items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/5 px-2.5 py-1 text-xs font-semibold text-warn hover:bg-warn/10">
+                        {aberto ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                        {rotuloWs(ws)} · {ts.length} {ts.length === 1 ? "atividade" : "atividades"} · {feitas} {feitas === 1 ? "feita" : "feitas"}
+                        <span className="font-normal text-mute">({aberto ? "esconder" : "ver"})</span>
+                      </button>
+                      {aberto && (
+                        <div className="mt-1 border-l-2 border-warn/40 pl-3">
+                          {ts.map((t) => <Subtarefa key={t.chave} t={t} feito={feito} marcar={marcar} />)}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

@@ -462,26 +462,21 @@
    ],
    [
     "09:20 – 10:30",
-    "Confirmação de presença",
-    "Confirmar quem vem ao próximo workshop (POP 10), com reforço na véspera. Quem não respondeu recebe ligação. Quem pediu remarcar vai para Workshop reagendado, com nova data."
-   ],
-   [
-    "10:00",
-    "No-show do workshop",
-    "A mensagem automática de quem faltou sai agora. Responder quem justificou e remarcar (até 3 vezes). 4º no-show ou sem justificativa: Perdido e despedida."
+    "Agendamento e confirmação do diagnóstico",
+    "Primeiro os diagnósticos: agendar quem veio ao workshop e ainda não tem diagnóstico marcado, e confirmar a presença de quem tem diagnóstico hoje e nos próximos dias."
    ],
    [
     "10:30 – 12:00",
-    "Agendar diagnóstico",
-    "Quem veio ao workshop e ainda não tem diagnóstico marcado: agendar."
+    "Confirmação de presença",
+    "Confirmar quem vem aos próximos workshops (POP 10), com reforço na véspera. Quem não respondeu recebe ligação. Quem pediu remarcar vai para Workshop reagendado, com nova data."
    ],
    [
-    "14:00 – 15:30",
-    "Diagnóstico: confirmar e no-show",
-    "Confirmar presença de quem tem diagnóstico nos próximos dias. Quem faltou: contato no mesmo dia e reagendar (até 3 vezes)."
+    "14:00 – 14:30",
+    "No-show do workshop e do diagnóstico",
+    "A mensagem automática de quem faltou ao workshop sai às 10:00; aqui só o tratamento. Responder quem justificou e remarcar (até 3 vezes). 4º no-show ou sem justificativa: Perdido e despedida. Quem faltou ao diagnóstico: contato no mesmo dia e reagendar (até 3 vezes)."
    ],
    [
-    "15:30 – 17:00",
+    "14:30 – 17:00",
     "Acompanhar diagnósticos do dia",
     "Conferir se cada diagnóstico aconteceu. Antes de marcar Diagnóstico realizado, preencher o valor total."
    ],
