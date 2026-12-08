@@ -170,7 +170,7 @@ function Subtarefa({ t, feito, marcar }: { t: Tarefa; feito: (c: string) => bool
 function Coluna({ pessoaId, rotulo, dia, tarefas, feito, marcar }: { pessoaId: string; rotulo: string; dia: string; tarefas: Tarefa[]; feito: (c: string) => boolean; marcar: (c: string, v: boolean) => void }) {
   const p = pessoa(pessoaId);
   const { blocos, fora, substituidos } = montarDia(pessoaId, dia, tarefas);
-  const caixas = [...blocos.filter((b) => b.chave).map((b) => b.chave!), ...tarefas.map((t) => t.chave)];
+  const caixas = [...blocos.filter((b) => b.chave).map((b) => b.chave!), ...blocos.flatMap((b) => b.fixas.map((f) => f.chave)), ...tarefas.map((t) => t.chave)];
   const ok = caixas.filter(feito).length, total = caixas.length;
   const pct = total ? Math.round((ok / total) * 100) : 0;
   const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
@@ -197,6 +197,11 @@ function Coluna({ pessoaId, rotulo, dia, tarefas, feito, marcar }: { pessoaId: s
         return (
           <div key={id} className="border-t border-line first:border-t-0">
             {b.chave ? <Caixa on={feito(b.chave)} onChange={(v) => marcar(b.chave!, v)}>{cab}</Caixa> : <div className="py-3">{cab}</div>}
+            {b.fixas.length > 0 && (
+              <div className="mb-2 ml-8 border-l-2 border-brand/40 pl-3">
+                {b.fixas.map((f) => <Caixa key={f.chave} on={feito(f.chave)} onChange={(v) => marcar(f.chave, v)}><div className="text-sm">{f.t}</div></Caixa>)}
+              </div>
+            )}
             {b.subs.length > 0 && (
               <div className="mb-3 ml-8">
                 {/* atividades do bloco recolhidas por padrao: so o nome da macroetapa e quantas atividades tem */}
