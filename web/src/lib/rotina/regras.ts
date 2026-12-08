@@ -69,6 +69,12 @@ export const BLOCO_DO_PASSO: Record<string, string> = {
   "COM010:*": "Confirmação de presença", // POP 10: confirmacao na inscricao, D-3, D-2, D-1, ligacao, lista, D0, remarcacao
   "EVE001:6": "Confirmação de presença", // POP 01 passo 6: rodar a regua anti-falta (e o POP 10)
 };
+// Subtarefas fixas de um bloco da rotina padrao, pelo nome do bloco (vale para toda pessoa que tem esse bloco).
+// Cada uma tem caixa propria; a chave salva e "r<n>:s<m>" (bloco n da rotina, subtarefa m). (gestao, 08/12/2026)
+export const SUBTAREFAS_DO_BLOCO: Record<string, string[]> = {
+  "Abertura": ["Fazer o check-in no SSB", "Atualizar o CRM"],
+};
+
 export const blocoDoPasso = (t: Tarefa): string | null => BLOCO_DO_PASSO[`${t.pop.id}:${t.passo.id}`] ?? BLOCO_DO_PASSO[`${t.pop.id}:*`] ?? null;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -106,6 +112,7 @@ function janelaDoBloco(hora: string): [number, number] {
 export type BlocoDoDia = {
   chave: string | null;       // "r<n>" para bloco da rotina padrao (tem caixa propria); null para macroetapa de POP
   hora: string; nome: string; oque: string; ini: number; fim: number; pop: boolean; subs: Tarefa[];
+  fixas: { chave: string; t: string }[]; // subtarefas fixas do bloco (SUBTAREFAS_DO_BLOCO)
 };
 export type DiaMontado = { blocos: BlocoDoDia[]; fora: Tarefa[]; substituidos: { hora: string; nome: string; por: string }[] };
 
@@ -119,7 +126,7 @@ export function montarDia(pessoaId: string, dia: string, tarefas: Tarefa[]): Dia
     if (!macros.has(k)) {
       const A = dia === t.ws.data ? paraMin(t.ws.hora) : 18 * 60;
       const [ini, fim] = MACROS[k].janela(A);
-      macros.set(k, { chave: null, hora: `${paraHora(ini)} – ${paraHora(fim)}`, nome: MACROS[k].nome, oque: (() => { const o = MACROS[k].oque; return typeof o === "function" ? o(t.ws) : `${o} Workshop de ${br(t.ws.data)} às ${t.ws.hora}.`; })(), ini, fim, pop: true, subs: [] });
+      macros.set(k, { chave: null, hora: `${paraHora(ini)} – ${paraHora(fim)}`, nome: MACROS[k].nome, oque: (() => { const o = MACROS[k].oque; return typeof o === "function" ? o(t.ws) : `${o} Workshop de ${br(t.ws.data)} às ${t.ws.hora}.`; })(), ini, fim, pop: true, subs: [], fixas: [] });
     }
     macros.get(k)!.subs.push(t);
   }
@@ -131,7 +138,8 @@ export function montarDia(pessoaId: string, dia: string, tarefas: Tarefa[]): Dia
     const [ini, fim] = janelaDoBloco(hora);
     const choque = popBlocos.find((p) => ini < p.fim && p.ini < fim);
     if (choque) substituidos.push({ hora, nome, por: choque.nome });
-    else blocos.push({ chave: `r${i}`, hora, nome, oque, ini, fim, pop: false, subs: [] });
+    else blocos.push({ chave: `r${i}`, hora, nome, oque, ini, fim, pop: false, subs: [],
+      fixas: (SUBTAREFAS_DO_BLOCO[nome] ?? []).map((t, j) => ({ chave: `r${i}:s${j}`, t })) });
   });
   // 3) passos de POP sem horario proprio entram no bloco da rotina que os acolhe (BLOCO_DO_PASSO); o resto fica fora
   const fora: Tarefa[] = [];
