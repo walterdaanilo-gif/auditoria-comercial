@@ -420,8 +420,8 @@
    ],
    [
     "10:00 – 11:00",
-    "Lead tráfego",
-    "Entrar em contato com os leads de tráfego que ainda não tiveram conversa: ligação e mensagem personalizada."
+    "Ligações",
+    "Ligar para os leads de tráfego que ainda não tiveram conversa e para as indicações que não responderam a mensagem das 09:20. Quem não atender recebe mensagem personalizada logo depois, citando a tentativa de ligação."
    ],
    [
     "11:00 – 12:00",
@@ -429,12 +429,17 @@
     "Zerar a fila de Lead Novo, Interessado no Workshop e Formulário abandonado, do mais antigo para o mais recente. Cada contato sai com próximo passo e data."
    ],
    [
-    "14:00 – 15:30",
+    "14:00 – 16:00",
     "Lead tráfego / indicações",
     "Segunda rodada: leads de tráfego e indicações sem resposta da manhã e os que entraram desde então. Sem interesse: Perdido com motivo."
    ],
    [
-    "15:30 – 17:00",
+    "16:00 – 16:30",
+    "Ligações (2ª rodada)",
+    "Ligar de novo para quem não atendeu às 10:00. Quem atender sai com próximo passo e data; quem não atender recebe mensagem."
+   ],
+   [
+    "16:30 – 17:00",
     "Passagem de bastão",
     "Conferir cada Inscrito do dia: valor total (cortesia é R$ 0, vazio não vale), empresa, data, SDR e porta de entrada, e o campo SDR 2 preenchido."
    ],
