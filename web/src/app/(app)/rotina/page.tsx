@@ -23,6 +23,7 @@ export default async function Rotina() {
   return (
     <RotinaVendedor
       hoje={hoje}
+      nomePerfil={perfil.nome}
       podeEditar={perfil.papel !== "vendedor"}
       workshops={workshops}
       responsaveis={responsaveis}

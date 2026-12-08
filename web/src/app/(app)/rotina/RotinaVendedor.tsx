@@ -2,12 +2,12 @@
 import { useMemo, useState, useTransition } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Eye, Settings, X } from "lucide-react";
 import {
-  C, SEM_DONO, br, comecaAntesDoMeioDia, donoDoPasso, iso, montarDia, naRotinaDoDia, pessoa, tarefasDoDia,
+  C, SEM_DONO, br, comecaAntesDoMeioDia, donoDoPasso, iso, montarDia, naRotinaDoDia, pessoa, pessoaDoPerfil, tarefasDoDia,
   type Responsaveis, type Tarefa, type Workshop,
 } from "@/lib/rotina/regras";
 import { definirResponsavel, marcarFeito, salvarWorkshop, tirarWorkshop } from "./actions";
 
-// Primeira tela da aba SDR: a rotina do SDR 1 (esquerda) e do SDR 2 (direita) no mesmo dia.
+// Primeira tela da aba SDR: a rotina do SDR 1 e do SDR 2, cada um na sua aba (gestao, 08/12/2026: nao lado a lado).
 // Calendario de workshops, POPs e responsaveis e Regras ficam na engrenagem; so gestor e administrador alteram.
 const COLUNAS: [string, string][] = [["daniel", "SDR 1"], ["wyllyanne", "SDR 2"]];
 type Config = "calendario" | "pops" | "regras";
@@ -15,11 +15,13 @@ const CONFIGS: [Config, string][] = [["calendario", "Calendário de workshops"],
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
-type Props = { hoje: string; podeEditar: boolean; workshops: Workshop[]; responsaveis: Responsaveis; feitos: string[]; erro: string | null };
+type Props = { hoje: string; nomePerfil?: string | null; podeEditar: boolean; workshops: Workshop[]; responsaveis: Responsaveis; feitos: string[]; erro: string | null };
 
 export default function RotinaVendedor(props: Props) {
   const [dia, setDia] = useState(props.hoje);
   const [config, setConfig] = useState<Config | null>(null);
+  // SDR 1 e SDR 2 em abas (um de cada vez); abre na aba de quem esta logado, senao no SDR 1
+  const [sdr, setSdr] = useState(() => { const eu = pessoaDoPerfil(props.nomePerfil); return COLUNAS.some(([id]) => id === eu) ? eu! : COLUNAS[0][0]; });
   const [workshops, setWorkshops] = useState(props.workshops);
   const [resp, setResp] = useState(props.responsaveis);
   const [feitos, setFeitos] = useState(() => new Set(props.feitos));
@@ -67,6 +69,15 @@ export default function RotinaVendedor(props: Props) {
         <button disabled title="Será adicionada depois" className="cursor-not-allowed border-b-2 border-transparent px-3 py-2 text-sm text-mute opacity-50">Closer (em breve)</button>
       </div>
 
+      <div role="tablist" aria-label="SDR" className="mt-3 flex gap-2 border-b border-line">
+        {COLUNAS.map(([id, rotulo]) => (
+          <button key={id} role="tab" aria-selected={sdr === id} onClick={() => setSdr(id)}
+            className={`border-b-2 px-3 py-2 text-sm ${sdr === id ? "border-brand font-bold" : "border-transparent text-mute hover:text-ink"}`}>
+            {rotulo} <span className="font-normal text-mute">· {pessoa(id).nome}</span>
+          </button>
+        ))}
+      </div>
+
       {erro && <div className="aviso mt-4">{erro}</div>}
 
       <div className="card mt-4 flex flex-wrap items-center gap-3">
@@ -80,8 +91,8 @@ export default function RotinaVendedor(props: Props) {
         </button>
       </div>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
-        {COLUNAS.map(([id, rotulo]) => (
+      <div className="mt-4">
+        {COLUNAS.filter(([id]) => id === sdr).map(([id, rotulo]) => (
           <Coluna key={id} pessoaId={id} rotulo={rotulo} dia={dia} tarefas={tarefas.filter((t) => t.dono === id)} feito={(c) => feito(id, c)} marcar={(c, v) => marcar(id, c, v)} />
         ))}
       </div>
@@ -213,11 +224,25 @@ function Coluna({ pessoaId, rotulo, dia, tarefas, feito, marcar }: { pessoaId: s
         return (
           <div key={id} className="border-t border-line first:border-t-0">
             {b.chave ? <Caixa on={feito(b.chave)} onChange={(v) => marcar(b.chave!, v)}>{cab}</Caixa> : <div className="py-3">{cab}</div>}
-            {b.fixas.length > 0 && (
-              <div className="mb-2 ml-8 border-l-2 border-brand/40 pl-3">
-                {b.fixas.map((f) => <Caixa key={f.chave} on={feito(f.chave)} onChange={(v) => marcar(f.chave, v)}><div className="text-sm">{f.t}</div></Caixa>)}
-              </div>
-            )}
+            {b.fixas.length > 0 && (() => {
+              // subtarefas fixas do bloco: recolhidas por padrao, abrem e fecham no botao
+              const fid = `${id}|fixas`, aberto = abertos.has(fid), feitas = b.fixas.filter((f) => feito(f.chave)).length;
+              return (
+                <div className="mb-2 ml-8">
+                  <button type="button" onClick={() => alternar(fid)} aria-expanded={aberto}
+                    className="flex items-center gap-1.5 rounded-lg border border-brand/40 bg-brand/5 px-2.5 py-1 text-xs font-semibold text-brand hover:bg-brand/10">
+                    {aberto ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    {b.fixas.length} {b.fixas.length === 1 ? "subtarefa" : "subtarefas"} · {feitas} {feitas === 1 ? "feita" : "feitas"}
+                    <span className="font-normal text-mute">({aberto ? "esconder" : "ver"})</span>
+                  </button>
+                  {aberto && (
+                    <div className="mt-1 border-l-2 border-brand/40 pl-3">
+                      {b.fixas.map((f) => <Caixa key={f.chave} on={feito(f.chave)} onChange={(v) => marcar(f.chave, v)}><div className="text-sm">{f.t}</div></Caixa>)}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
             {b.subs.length > 0 && (
               <div className="mb-3 ml-8 space-y-1.5">
                 {/* atividades do bloco separadas por workshop, cada uma recolhida por padrao: data do workshop e quantas atividades tem */}

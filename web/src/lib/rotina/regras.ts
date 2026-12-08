@@ -73,6 +73,7 @@ export const BLOCO_DO_PASSO: Record<string, string> = {
 // Cada uma tem caixa propria; a chave salva e "r<n>:s<m>" (bloco n da rotina, subtarefa m). (gestao, 08/12/2026)
 export const SUBTAREFAS_DO_BLOCO: Record<string, string[]> = {
   "Abertura": ["Fazer o check-in no SSB", "Atualizar o CRM"],
+  "Atualizar o CRM e o site da Weevo": ["Atualizar o CRM", "Atualizar o site da Weevo"],
 };
 
 export const blocoDoPasso = (t: Tarefa): string | null => BLOCO_DO_PASSO[`${t.pop.id}:${t.passo.id}`] ?? BLOCO_DO_PASSO[`${t.pop.id}:*`] ?? null;
