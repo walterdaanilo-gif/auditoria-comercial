@@ -63,7 +63,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     comRetentativa(() => db.rpc("conversas_sem_retorno_org", { p_org: org, p_from: somaDias(hojeReal, -30), p_to: hojeReal, p_min: 15 })),
     // closer: cartoes que ENTRARAM em "Diagnostico realizado" (reuniao feita) no funil do CRM (tabela crm_etapas)
     // + "Veio ao workshop" e "Diagnostico agendado" do funil Workshop: os quadros do SDR 2 (07/12/2026)
-    db.from("crm_etapas").select("conversa_id,vendedor_id,etapa,em,crm_conversas(contato_nome,telefone)").eq("org_id", org).or("etapa.like.%diagnostico_realizado,etapa.like.%reuniao_de_diagnostico,etapa.like.%diagnostico_agendado,etapa.like.%veio_ao_workshop%")
+    db.from("crm_etapas").select("conversa_id,vendedor_id,etapa,anterior,em,crm_conversas(contato_nome,telefone)").eq("org_id", org).or("etapa.like.%diagnostico_realizado,etapa.like.%reuniao_de_diagnostico,etapa.like.%diagnostico_agendado,etapa.like.%veio_ao_workshop%")
       .gte("em", `${ini}T00:00:00-03:00`).lte("em", `${hoje}T23:59:59.999-03:00`).limit(5000),
     // follow-ups atrasados agora, por vendedor (retrato que o worker grava a cada 10 min e o Atualizar refaz na hora, mesma regra do aviso)
     // "*": a coluna "leads" (lista dos clientes) pode ainda nao existir no banco; sem ela a TV mostra so o numero
@@ -154,17 +154,20 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   const metaSdr2 = (k: "presenca" | "agendadas" | "realizadas"): number | null => (cfg[`meta_sdr2_${k}`] != null ? n(cfg[`meta_sdr2_${k}`]) * diasUteisMes : null);
   const metaReun = n(cfg.meta_closer_reunioes) * diasUteisMes; // Configuracoes: reunioes de implementacao por dia util
   // funil do closer: cada cartao conta uma vez por etapa no periodo (vai e volta de coluna nao repete)
-  type Etapa = { conversa_id: string; vendedor_id: string | null; etapa: string; em: string; crm_conversas: { contato_nome: string | null; telefone: string | null } | null };
+  type Etapa = { conversa_id: string; vendedor_id: string | null; etapa: string; anterior?: string | null; em: string; crm_conversas: { contato_nome: string | null; telefone: string | null } | null };
   const etapas = rEtapas.error ? null : ((rEtapas.data ?? []) as unknown as Etapa[]);
   // Reunioes realizadas (closer) = cartao que ENTROU em "Diagnostico realizado" no funil do CRM, no periodo (historico de etapas,
   // desde 12/11/2026), do vendedor dono da conversa. So a etapa conta (pedido da gestao, 25/11). A mesma conversa conta uma vez.
+  // card que chega em "Diagnostico agendado" vindo do funil Vendas 2 (card do closer arrastado para o Workshop) nao conta para o
+  // SDR 2 (gestao, 08/12/2026: caso Angela Carla, card do Walter levado ao Workshop e devolvido)
   const daEtapa = (etapa: string, fim: string | RegExp) => (typeof fim === "string" ? etapa.endsWith(fim) : fim.test(etapa));
-  const noFunil = (id: string | null, fim: string | RegExp) => new Set((etapas ?? []).filter((e) => (id === null || e.vendedor_id === id) && daEtapa(e.etapa, fim)).map((e) => e.conversa_id)).size;
+  const vemDeVendas2 = (e: { anterior?: string | null }) => /^custom_vendas_2_/.test(e.anterior ?? "");
+  const noFunil = (id: string | null, fim: string | RegExp, semVendas2 = false) => new Set((etapas ?? []).filter((e) => (id === null || e.vendedor_id === id) && daEtapa(e.etapa, fim) && !(semVendas2 && vemDeVendas2(e))).map((e) => e.conversa_id)).size;
   // lista das reunioes (clicar no quadro do closer na TV): cada cartao uma vez, no dia da primeira entrada no periodo, mais recente primeiro
   // reunioes agendadas = entrou em "Reuniao de diagnostico" (o diagnostico agendado do funil Vendas 2; codigo custom_vendas_2_reuniao_de_diagnostico)
-  const listaReunioes = (id: string | null, fim: string | RegExp = "diagnostico_realizado") => {
+  const listaReunioes = (id: string | null, fim: string | RegExp = "diagnostico_realizado", semVendas2 = false) => {
     const porConversa = new Map<string, Etapa>();
-    for (const e of etapas ?? []) if ((id === null || e.vendedor_id === id) && daEtapa(e.etapa, fim) && (!porConversa.has(e.conversa_id) || e.em < porConversa.get(e.conversa_id)!.em)) porConversa.set(e.conversa_id, e);
+    for (const e of etapas ?? []) if ((id === null || e.vendedor_id === id) && daEtapa(e.etapa, fim) && !(semVendas2 && vemDeVendas2(e)) && (!porConversa.has(e.conversa_id) || e.em < porConversa.get(e.conversa_id)!.em)) porConversa.set(e.conversa_id, e);
     return [...porConversa.values()].sort((x, y) => y.em.localeCompare(x.em))
       .map((e) => ({ cliente: e.crm_conversas?.contato_nome?.trim() || e.crm_conversas?.telefone || "—", data: quandoBR(e.em), em: e.em }));
   };
@@ -184,13 +187,13 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
       // meta das agendadas = a mesma das realizadas (Configuracoes: reunioes por dia util), ate ter meta propria
       agendadas: tipo === "closer" && etapas ? { v: noFunil(p.id, "reuniao_de_diagnostico"), meta: metaReun || null, lista: listaReunioes(p.id, "reuniao_de_diagnostico") } : null,
       reunioes: tipo === "closer" && etapas && metaReun ? { v: noFunil(p.id, "diagnostico_realizado"), meta: metaReun, lista: listaReunioes(p.id) } : null,
-      // SDR 2 (Wyllyanne, pedido da gestao 07/12/2026): cartoes que entraram em cada etapa do funil Workshop (presenca: de todos os
-      // responsaveis; agendadas e realizadas: so os cartoes dela)
+      // SDR 2 (Wyllyanne, pedido da gestao 07/12/2026): cartoes que entraram em cada etapa do funil Workshop (presenca, agendadas e
+      // realizadas: de todos os responsaveis; entrou na etapa, conta para ela. Gestao, 08/12/2026: so a inscricao do SDR 1 vai pelo responsavel)
       // no periodo, cada cartao uma vez; no lugar das vendas pagas
       sdr2: tipo === "sdr" && ehSdr2(p) && etapas ? {
         presenca: { v: noFunil(null, ETAPA_PRESENCA), meta: metaSdr2("presenca"), lista: listaReunioes(null, ETAPA_PRESENCA) },
-        agendadas: { v: noFunil(p.id, ETAPA_AGENDADO), meta: metaSdr2("agendadas"), lista: listaReunioes(p.id, ETAPA_AGENDADO) },
-        realizadas: { v: noFunil(p.id, ETAPA_REALIZADO), meta: metaSdr2("realizadas"), lista: listaReunioes(p.id, ETAPA_REALIZADO) },
+        agendadas: { v: noFunil(null, ETAPA_AGENDADO, true), meta: metaSdr2("agendadas"), lista: listaReunioes(null, ETAPA_AGENDADO, true) },
+        realizadas: { v: noFunil(null, ETAPA_REALIZADO), meta: metaSdr2("realizadas"), lista: listaReunioes(null, ETAPA_REALIZADO) },
       } : null,
       followups: followupsDe(p.id), // SDR e closer: mesma regra (retrato do worker)
       // SDR e closer: leads dele sem retorno ha mais de 15 min (mesma conta do quadro do time), da espera mais longa para a mais curta
