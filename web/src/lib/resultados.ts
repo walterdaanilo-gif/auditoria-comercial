@@ -244,6 +244,9 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
   const foraDasEtapas = (v: CrmCruzado & { chat_id?: string | null }): string | null => {
     if (v.dia < REGRA_ETAPAS_DESDE || v.repetidaDe) return null;
     const ets = (v.chat_id ? etapasDoChat.get(v.chat_id) : undefined) ?? [];
+    // Plataforma no negocio (ganho ou aberto) conta mesmo sem o cartao passar por etapa de venda (pedido da gestao, 08/12/2026):
+    // a venda da Plataforma costuma ser lancada direto no negocio, sem mover o cartao. So a Renovacao continua com linha propria.
+    if (v.tipo === "plataforma") return ets.length && ets.every((x) => x === "renovacao") ? "contada na etapa Renovação" : null;
     if (!ets.length) return semHistorico(v) ? null : "não entrou nas etapas de venda do CRM (regra de 24/11)";
     return ets.every((x) => x === "renovacao") ? "contada na etapa Renovação" : null;
   };
