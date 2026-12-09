@@ -397,7 +397,7 @@ function DetalheConversao({ c, fechar }: { c: NonNullable<VisaoGeralDados["conve
           {c.produtos.map((x) => linha(NOME_PRODUTO[x.produto] ?? x.produto, x.vendas))}
           {linha("Total", c.total, true)}
         </div>
-        <span className="mu" style={{ fontSize: 16 }}>Uma venda pode ter mais de um produto, por isso a soma das linhas pode passar do total.</span>
+        <span className="mu" style={{ fontSize: 16 }}>Cada produto vendido conta como uma venda: quem comprou 2 produtos soma 2 vendas.</span>
       </div>
     </div>
   );

@@ -264,11 +264,13 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   const ALTOS = ["imersao", "incompany", "plataforma"];
   // venda de numero que o Cabueta nao acompanha (ex.: o do Rai, CEO) so entra na conversao se o Closer/SDR do negocio for do time
   const fechadas = vendas.filter((v) => v.data >= REGRA_ETAPAS_DESDE && v.etapa === "venda_fechada" && (!v.naoAcompanhada || (v.vendedorId != null && ids.has(v.vendedorId))));
-  const negocio = (v: { chave: string }) => v.chave.replace(/#\d+$/, ""); // um negocio com 2 produtos e uma venda fechada so
+  // cada produto vendido e uma venda (pedido da gestao, 09/12/2026): negocio com Imersao + Plataforma conta 2 vendas fechadas.
+  // Cada produto do negocio ja e uma linha propria de Resultados (chave "c:<negocio>#<n>"). Workshop nao entra: e a entrada.
+  const vendidas = fechadas.filter((v) => v.produto !== "workshop");
   const conversao = rPres.error || hoje < REGRA_ETAPAS_DESDE ? null : {
     presentes: new Set(((rPres.data ?? []) as { conversa_id: string }[]).map((e) => e.conversa_id)).size,
-    total: new Set(fechadas.map(negocio)).size,
-    produtos: ALTOS.map((produto) => ({ produto, vendas: new Set(fechadas.filter((v) => v.produto === produto).map(negocio)).size })),
+    total: vendidas.length,
+    produtos: ALTOS.map((produto) => ({ produto, vendas: vendidas.filter((v) => v.produto === produto).length })),
   };
 
   // ---- Conversao total = vendas fechadas / leads novos, com o funil no modal ----
@@ -302,15 +304,15 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   const leadsNovos = rFunil.error && rConv.error ? null
     : [...primeiraEntrada.entries()].filter(([tel, t]) => t >= desdeLeads && t <= ateLeads && !interno.has(tel.slice(-8))).length;
   // vendas fechadas: as MESMAS da conversao do workshop (etapa Venda fechada, so do time: venda de numero nao conectado, como o do
-  // Rai, so entra se o Closer/SDR do negocio for do time), de 26/11 em diante, um negocio = uma venda
-  const vendasFechadas = new Set(fechadas.filter((v) => v.data >= FUNIL_DESDE).map(negocio)).size;
+  // Rai, so entra se o Closer/SDR do negocio for do time), de 26/11 em diante, cada produto = uma venda
+  const vendasFechadas = vendidas.filter((v) => v.data >= FUNIL_DESDE).length;
   const funil = [
     { etapa: "Leads novos", n: leadsNovos, obs: "telefones que apareceram pela 1ª vez no CRM no período, em qualquer etapa (sem o funil Interno)" },
     { etapa: "Inscritos no workshop", n: inscritosCrm.filter((r) => r.data >= FUNIL_DESDE).length, obs: "etapa Inscrito no workshop" },
     { etapa: "Vieram ao workshop", n: vieram, obs: "etapa Veio ao workshop" },
     { etapa: "Diagnóstico agendado", n: conta(etapas, /reuniao_de_diagnostico$/), obs: "etapa Reunião de diagnóstico" },
     { etapa: "Diagnóstico realizado", n: conta(etapas, /diagnostico_realizado$/), obs: "etapa Diagnóstico realizado" },
-    { etapa: "Vendas fechadas", n: vendasFechadas, obs: "etapa Venda fechada, só vendas do time" },
+    { etapa: "Vendas fechadas", n: vendasFechadas, obs: "etapa Venda fechada, só vendas do time; cada produto vendido conta 1" },
   ];
   kpis.conversao_total = hoje < FUNIL_DESDE ? { valor: null, sub: "o funil começa a contar em 26/11", tom: "neutro", funil }
     : leadsNovos == null ? { valor: null, sub: "não foi possível ler o funil agora", tom: "neutro", funil }
