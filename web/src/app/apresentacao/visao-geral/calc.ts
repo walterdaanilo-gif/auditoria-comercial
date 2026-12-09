@@ -49,6 +49,8 @@ export type VisaoGeralDados = {
   pessoas: Pessoa[];
   quadros: QuadroCfg[];                       // quadros na tela, na ordem escolhida em Configuracoes
   kpis: Partial<Record<QuadroId, Kpi>>;       // quadros pequenos (semretorno, primeira, nota, ...)
+  // os numeros crus dos quadros do time (os mesmos da tela), para o resumo de WhatsApp nao refazer a conta
+  totais?: { inscricoes: number; metaInscricoes: number; ligacoes: number; ligacoesAtendidas: number };
 };
 // Quadro pequeno: um numero grande com legenda. valor null = sem dado (a tela escreve "sem dado ainda")
 // inscricoes: so o quadro Inscricoes do time (clicar abre todas, com quem inscreveu e de onde veio)
