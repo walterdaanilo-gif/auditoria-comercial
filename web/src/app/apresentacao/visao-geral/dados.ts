@@ -333,5 +333,6 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     pessoas: [...sdrs.map((p) => pessoa(p, "sdr")), ...closers.map((p) => pessoa(p, "closer"))],
     quadros: resolverQuadros(cfg.tv_quadros),
     kpis,
+    totais: { inscricoes: marcacoesTime, metaInscricoes: metaMarcDia * diasUteisMes * sdrs.length, ligacoes: tot.lig, ligacoesAtendidas: tot.atend },
   };
 }

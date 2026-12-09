@@ -30,7 +30,15 @@ export async function GET(req: NextRequest) {
         total: dia.fat.real,
         produtos: (dia.fat.porProduto ?? []).map((p) => ({ produto: p.produto, n: p.n, valor: p.valor })),
         convites: Number(dia.kpis.convites?.valor ?? 0) || 0,
-        pessoas: dia.pessoas.map((p) => ({ id: p.id, nome: p.nome.split(/\s+/)[0], tipo: p.tipo, marcacoes: p.marcacoes?.v ?? null, reunioes: p.reunioes?.v ?? null, followups: p.followups?.qtd ?? null, vendasValor: p.vendasValor, vendasN: p.vendasN })),
+        // quadros do time na TV: Inscricoes no workshop (todas do CRM, contra a meta dos SDRs) e Ligacoes
+        inscricoes: dia.totais?.inscricoes ?? null, metaInscricoes: dia.totais?.metaInscricoes ?? null,
+        ligacoes: dia.totais?.ligacoes ?? null, ligacoesAtendidas: dia.totais?.ligacoesAtendidas ?? null,
+        pessoas: dia.pessoas.map((p) => ({ id: p.id, nome: p.nome.split(/\s+/)[0], tipo: p.tipo,
+          // SDR 2: a TV mostra presenca, agendadas e realizadas no lugar das inscricoes
+          marcacoes: p.sdr2 ? null : p.marcacoes?.v ?? null, metaMarcacoes: p.sdr2 ? null : p.marcacoes?.meta ?? null,
+          reunioes: p.reunioes?.v ?? null, metaReunioes: p.reunioes?.meta ?? null,
+          sdr2: p.sdr2 ? { presenca: { v: p.sdr2.presenca.v, meta: p.sdr2.presenca.meta }, agendadas: { v: p.sdr2.agendadas.v, meta: p.sdr2.agendadas.meta }, realizadas: { v: p.sdr2.realizadas.v, meta: p.sdr2.realizadas.meta } } : null,
+          followups: p.followups?.qtd ?? null, vendasValor: p.vendasValor, vendasN: p.vendasN })),
       },
       mes: { real: mes.fat.real, meta: mes.fat.meta, pct: r.pctMeta, ritmoPct: r.ritmoPct, projecao: r.projecao, precisaPorDia: r.precisaPorDia, diaUtil: mes.periodo.diaUtil, diasUteis: mes.periodo.diasUteisMes,
         produtos: (mes.fat.porProduto ?? []).map((p) => ({ produto: p.produto, n: p.n, valor: p.valor })) },

@@ -13,7 +13,6 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 const UM: Record<string, string> = { plataforma: "Plataforma", imersao: "Imersão", incompany: "In-Company", workshop: "Workshop", outro: "Outro" };
 const VARIOS: Record<string, string> = { plataforma: "Plataformas", imersao: "Imersões", incompany: "In-Company", workshop: "Workshops", outro: "Outros" };
 const chave = (t: unknown) => { const d = String(t || "").replace(/\D/g, "").replace(/^55/, ""); return d.length >= 10 ? d.slice(0, 2) + d.slice(-8) : d; };
-const dur = (s: number) => (s < 60 ? `${Math.round(s)}s` : s < 3600 ? `${Math.round(s / 60)}min` : `${Math.floor(s / 3600)}h${String(Math.round((s % 3600) / 60)).padStart(2, "0")}`);
 const hojeBR = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const horaBR = () => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }).format(new Date());
 
@@ -65,39 +64,43 @@ Deno.serve(async (req) => {
   const ap = await r.json().catch(() => null);
   if (!r.ok || !ap?.ok) return json({ erro: "a apresentacao nao respondeu", status: r.status }, 502);
 
-  // ligacoes atendidas hoje do time da empresa (mesma fonte do worker e da TV: resumo_sdr2)
+  // todos os numeros vem do painel (TV), inclusive as ligacoes e as inscricoes do time: nada e recontado pelas conversas
   const hoje = hojeBR();
-  const ids = new Set(((await sb.from("profiles").select("id").eq("org_id", s.org_id)).data ?? []).map((p: any) => p.id));
-  const lin = ((await sb.rpc("resumo_sdr2", { p_from: hoje, p_to: hoje })).data ?? []).filter((l: any) => ids.has(l.vendedor_id));
-  const ligAt = lin.reduce((t: number, l: any) => t + Number(l.ligacoes_atendidas || 0), 0), ligSeg = lin.reduce((t: number, l: any) => t + Number(l.ligacoes_seg || 0), 0);
-
   const pessoas = (ap.dia.pessoas || []) as any[];
   const metaSdr = s.meta_sdr_marcacoes ?? 6, metaCloser = s.meta_closer_reunioes ?? null;
   const tarde = Number(horaBR()) >= Number(String(s.resumo_manha_hora || "13:00").slice(0, 2)) + 3; // depois das ~16h vale a meta do dia inteiro
   const alvo = (m: number | null) => (m == null ? null : tarde ? m : Math.ceil(m / 2));
   const sdrs = pessoas.filter((p) => p.tipo === "sdr"), closers = pessoas.filter((p) => p.tipo === "closer");
-  const marc = sdrs.reduce((n, p) => n + (p.marcacoes || 0), 0), metaTime = metaSdr * sdrs.length;
+  // meta do dia de cada pessoa = a do quadro dela na TV (0 = dia nao util: sem meta)
+  const metaDe = (p: any) => (p.tipo === "closer" ? p.metaReunioes ?? metaCloser : p.metaMarcacoes ?? metaSdr) || null;
+  const marc = ap.dia.inscricoes ?? sdrs.reduce((n, p) => n + (p.marcacoes || 0), 0), metaTime = ap.dia.metaInscricoes ?? metaSdr * sdrs.length;
   const prods = [...(ap.dia.produtos || [])].sort((a: any, b: any) => b.valor - a.valor);
   const vendas = prods.length ? `${brlc(ap.dia.total)} (${prods.map((p: any) => `${plural(p.n, UM[p.produto] ?? p.produto, VARIOS[p.produto] ?? p.produto)} ${brlc(p.valor)}`).join(" · ")})` : "nenhuma ainda";
+  const SDR2 = [["presenca", "presenças no workshop"], ["agendadas", "reuniões agendadas"], ["realizadas", "reuniões realizadas"]];
   const atencao = pessoas.map((p) => {
-    const closer = p.tipo === "closer", meta = closer ? metaCloser : metaSdr, feito = closer ? p.reunioes : p.marcacoes;
-    const abaixo = meta != null && feito != null && feito < (alvo(meta) ?? 0), fu = p.followups || 0;
-    if (!abaixo && !fu) return null;
-    const partes = [];
-    if (abaixo) partes.push(`${feito}/${meta} ${closer ? "reuniões" : "marcações"}`);
-    if (fu) partes.push(plural(fu, "follow-up atrasado", "follow-ups atrasados"));
-    return `⚠️ ${p.nome} ${partes.join(" · ")}`;
+    const partes: string[] = [];
+    if (p.sdr2) {
+      for (const [k, nome] of SDR2) { const x = p.sdr2[k], meta = x?.meta || null; if (meta && x.v < (alvo(meta) ?? 0)) partes.push(`${x.v}/${meta} ${nome}`); }
+    } else {
+      const closer = p.tipo === "closer", meta = metaDe(p), feito = closer ? p.reunioes : p.marcacoes;
+      if (meta != null && feito != null && feito < (alvo(meta) ?? 0)) partes.push(`${feito}/${meta} ${closer ? "reuniões" : "marcações"}`);
+    }
+    if (p.followups) partes.push(plural(p.followups, "follow-up atrasado", "follow-ups atrasados"));
+    return partes.length ? `⚠️ ${p.nome} ${partes.join(" · ")}` : null;
   }).filter(Boolean);
   const top = [...pessoas].filter((p) => p.vendasValor > 0).sort((a, b) => b.vendasValor - a.vendasValor)[0];
   const m = ap.mes || {};
   const mes = m.meta ? `${brlc(m.real)} de ${brlc(m.meta)} (${Math.round(m.pct ?? 0)}%)${m.precisaPorDia != null ? ` · precisa ${brlc(m.precisaPorDia)}/dia útil` : ""}${m.projecao != null ? ` · projeção ${brlc(m.projecao)}` : ""}` : `${brlc(m.real)} no mês`;
+  const la = ap.dia.ligacoesAtendidas, lt = ap.dia.ligacoes;
+  const ligacoes = la == null ? "sem dado no painel" : la ? `${plural(la, "atendida", "atendidas")} de ${lt}` : lt ? `nenhuma atendida de ${lt}` : "nenhuma ainda";
+  const reunCom = closers.filter((p) => metaDe(p) != null);
   const texto = [
     `🚀 *Resumo ${Number(horaBR())}h · ${hoje.slice(8, 10)}/${hoje.slice(5, 7)}*`, ``,
     `💰 Vendas hoje: ${vendas}`,
     `📈 Mês: ${mes}`,
     `📅 Marcações: ${marc}${metaTime ? `/${metaTime}` : ""}`,
-    ...(closers.length && metaCloser ? [`🤝 Reuniões: ${closers.reduce((n, p) => n + (p.reunioes || 0), 0)}/${metaCloser * closers.length}`] : []),
-    `📞 Ligações: ${ligAt ? `${plural(ligAt, "atendida", "atendidas")}${ligSeg ? ` · ${dur(ligSeg)}` : ""}` : "nenhuma atendida"}`,
+    ...(reunCom.length ? [`🤝 Reuniões: ${reunCom.reduce((n, p) => n + (p.reunioes || 0), 0)}/${reunCom.reduce((n, p) => n + (metaDe(p) ?? 0), 0)}`] : []),
+    `📞 Ligações: ${ligacoes}`,
     ...(atencao.length || top ? [``, ...atencao, ...(top ? [`👑 ${top.nome}: ${brlc(top.vendasValor)} em ${plural(top.vendasN, "venda", "vendas")}`] : [])] : []),
     ``, `Detalhes 👉 ${SITE}`,
   ].join("\n");
