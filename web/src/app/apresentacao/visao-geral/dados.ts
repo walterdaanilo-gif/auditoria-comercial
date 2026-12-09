@@ -25,6 +25,9 @@ const ehSdr2 = (p: { nome: string }) => /^wyllyanne\b/i.test(p.nome.trim());
 // fora, pedido da gestao 07/12/2026). "Diagnostico realizado" do funil Workshop e a coluna de Ganho dele, que a API do CRM manda como
 // "resolved" (coluna padrao renomeada, como o Inscrito no workshop = "waiting"); conta toda entrada nela (gestao, 09/12/2026)
 const ETAPA_PRESENCA = /veio_ao_workshop/, ETAPA_AGENDADO = /^custom_diagnostico_agendado$/, ETAPA_REALIZADO = /^resolved$/;
+// reuniao feita pelo closer = "Diagnostico realizado" do funil Vendas 2. So o codigo exato: "Veio ao workshop" do funil Workshop tambem
+// termina em diagnostico_realizado (custom_veio_ao_workshop_diagnostico_realizado) e entrava por engano (gestao, 09/12/2026)
+const ETAPA_REALIZADO_CLOSER = /^custom_vendas_2_diagnostico_realizado$/;
 const ddmm = (d: string) => d.slice(8, 10) + "/" + d.slice(5, 7);
 const util = ehUtil; // seg a sex, sem feriado nacional
 const sigla = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
@@ -166,7 +169,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   const noFunil = (id: string | null, fim: string | RegExp, semVendas2 = false) => new Set((etapas ?? []).filter((e) => (id === null || e.vendedor_id === id) && daEtapa(e.etapa, fim) && !(semVendas2 && vemDeVendas2(e))).map((e) => e.conversa_id)).size;
   // lista das reunioes (clicar no quadro do closer na TV): cada cartao uma vez, no dia da primeira entrada no periodo, mais recente primeiro
   // reunioes agendadas = entrou em "Reuniao de diagnostico" (o diagnostico agendado do funil Vendas 2; codigo custom_vendas_2_reuniao_de_diagnostico)
-  const listaReunioes = (id: string | null, fim: string | RegExp = "diagnostico_realizado", semVendas2 = false) => {
+  const listaReunioes = (id: string | null, fim: string | RegExp = ETAPA_REALIZADO_CLOSER, semVendas2 = false) => {
     const porConversa = new Map<string, Etapa>();
     for (const e of etapas ?? []) if ((id === null || e.vendedor_id === id) && daEtapa(e.etapa, fim) && !(semVendas2 && vemDeVendas2(e)) && (!porConversa.has(e.conversa_id) || e.em < porConversa.get(e.conversa_id)!.em)) porConversa.set(e.conversa_id, e);
     return [...porConversa.values()].sort((x, y) => y.em.localeCompare(x.em))
@@ -187,7 +190,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
       vendasValor: vs.reduce((s, v) => s + (v.valor ?? 0), 0), vendasN: vs.length,
       // meta das agendadas = a mesma das realizadas (Configuracoes: reunioes por dia util), ate ter meta propria
       agendadas: tipo === "closer" && etapas ? { v: noFunil(p.id, "reuniao_de_diagnostico"), meta: metaReun || null, lista: listaReunioes(p.id, "reuniao_de_diagnostico") } : null,
-      reunioes: tipo === "closer" && etapas && metaReun ? { v: noFunil(p.id, "diagnostico_realizado"), meta: metaReun, lista: listaReunioes(p.id) } : null,
+      reunioes: tipo === "closer" && etapas && metaReun ? { v: noFunil(p.id, ETAPA_REALIZADO_CLOSER), meta: metaReun, lista: listaReunioes(p.id) } : null,
       // SDR 2 (Wyllyanne, pedido da gestao 07/12/2026): cartoes que entraram em cada etapa do funil Workshop (presenca, agendadas e
       // realizadas: de todos os responsaveis; entrou na etapa, conta para ela. Gestao, 08/12/2026: so a inscricao do SDR 1 vai pelo responsavel)
       // no periodo, cada cartao uma vez; no lugar das vendas pagas
@@ -312,7 +315,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     { etapa: "Inscritos no workshop", n: inscritosCrm.filter((r) => r.data >= FUNIL_DESDE).length, obs: "etapa Inscrito no workshop" },
     { etapa: "Vieram ao workshop", n: vieram, obs: "etapa Veio ao workshop" },
     { etapa: "Diagnóstico agendado", n: conta(etapas, /reuniao_de_diagnostico$/), obs: "etapa Reunião de diagnóstico" },
-    { etapa: "Diagnóstico realizado", n: conta(etapas, /diagnostico_realizado$/), obs: "etapa Diagnóstico realizado" },
+    { etapa: "Diagnóstico realizado", n: conta(etapas, ETAPA_REALIZADO_CLOSER), obs: "etapa Diagnóstico realizado" },
     { etapa: "Vendas fechadas", n: vendasFechadas, obs: "etapa Venda fechada, só vendas do time; cada produto vendido conta 1" },
   ];
   kpis.conversao_total = hoje < FUNIL_DESDE ? { valor: null, sub: "o funil começa a contar em 26/11", tom: "neutro", funil }
