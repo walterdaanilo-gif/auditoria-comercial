@@ -13,7 +13,7 @@ import { telefone, um } from "@/lib/format";
 // - a mesma venda detectada pela IA em mais de um dia: vale a primeira
 // - venda manual com o mesmo cliente (nome) e produto do CRM, ate 30 dias: vale a do CRM
 // - empresa com CRM ligado: venda alta (imersao, plataforma, in-company) que so aparece na conversa fica como
-//   "nao lancada no CRM" e nao soma ate ser lancada la. Workshop continua vindo das conversas (o CRM nao lanca workshop).
+//   "nao lancada no CRM" e nao soma ate ser lancada la; desde 24/11 qualquer que seja o valor (09/12/2026). Workshop continua vindo das conversas (o CRM nao lanca workshop).
 export const FORMAS: [string, string][] = [["pix", "Pix"], ["cartao", "Cartão"], ["boleto", "Boleto"], ["transferencia", "Transferência"], ["dinheiro", "Dinheiro"], ["outro", "Outro"]];
 export const PRODUTOS: [string, string][] = [["workshop", "Workshop"], ["imersao", "Imersão"], ["incompany", "In-company"], ["plataforma", "Plataforma"], ["outro", "Outro"]];
 export const rotuloForma = (k: string | null) => FORMAS.find(([v]) => v === k)?.[1] ?? "—";
@@ -244,9 +244,6 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
   const foraDasEtapas = (v: CrmCruzado & { chat_id?: string | null }): string | null => {
     if (v.dia < REGRA_ETAPAS_DESDE || v.repetidaDe) return null;
     const ets = (v.chat_id ? etapasDoChat.get(v.chat_id) : undefined) ?? [];
-    // Plataforma no negocio (ganho ou aberto) conta mesmo sem o cartao passar por etapa de venda (pedido da gestao, 08/12/2026):
-    // a venda da Plataforma costuma ser lancada direto no negocio, sem mover o cartao. So a Renovacao continua com linha propria.
-    if (v.tipo === "plataforma") return ets.length && ets.every((x) => x === "renovacao") ? "contada na etapa Renovação" : null;
     if (!ets.length) return semHistorico(v) ? null : "não entrou nas etapas de venda do CRM (regra de 24/11)";
     return ets.every((x) => x === "renovacao") ? "contada na etapa Renovação" : null;
   };
@@ -543,8 +540,11 @@ export function cruzar(linhas: (Resultado & { fone?: string })[], crm: CrmCruzad
     const k = nomeChave(m.cliente);
     for (const r of linhas.filter((x) => x.origem === "ia" && !x.duplicada && x.cliente && nomeChave(x.cliente) === k && (!m.produto || m.produto === x.produto) && distDias(x.data, m.data) <= JANELA)) r.duplicada = "já lançada à mão";
   }
-  // 4) venda alta so na conversa: espera o lancamento no CRM. Abaixo de R$ 1.000 a IA chamou de imersao um workshop: segue valendo.
-  if (crmLigado) for (const r of linhas.filter((x) => x.origem === "ia" && !x.duplicada && ALTOS.includes(x.produto ?? "") && (x.valor == null || x.valor >= 1000))) r.naoLancada = true;
+  // 4) venda alta so na conversa: espera o lancamento no CRM. Desde 24/11 (regra das etapas), qualquer que seja o valor: com CRM
+  // ligado so as etapas do CRM somam (gestao, 09/12/2026). Antes de 24/11, abaixo de R$ 1.000 segue valendo: era workshop que a IA
+  // chamou de imersao, e naquela epoca o workshop vinha das conversas (mexer nisso mudaria o faturamento de outubro).
+  if (crmLigado) for (const r of linhas.filter((x) => x.origem === "ia" && !x.duplicada && ALTOS.includes(x.produto ?? "")
+    && (x.data >= REGRA_ETAPAS_DESDE || x.valor == null || x.valor >= 1000))) r.naoLancada = true;
 }
 
 // Soma do faturamento: so vendas com valor e que nao foram tiradas
