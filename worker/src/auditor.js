@@ -426,21 +426,41 @@ export async function runAudits(db, { fetchImpl = fetch, now = Date.now(), final
     }
   }
 
-  // ----- ligacoes gravadas (com transcricao) -----
-  const ligs = R0.s.auditoria_automatica ? await db.select("ligacoes", { select: "id,org_id,vendedor_id,contato,transcricao", filters: { transcricao: "not.is.null" }, order: "iniciada_em.desc", limit: 50 }) : [];
-  if (ligs.length) {
-    const ja = new Set((await db.selectAll("auditorias", { select: "ligacao_id", filters: { ligacao_id: "not.is.null" } })).map(a => a.ligacao_id));
-    for (const l of ligs) {
-      if (semTempo()) break;
-      const R = await regrasDe(l.org_id);
-      if (ja.has(l.id) || l.transcricao.startsWith("[") || R.ignorados.has(chaveTelefone(l.contato))) continue;
-      try {
-        const a = await auditarTexto(R, l.vendedor_id, cortar("TRANSCRICAO DA LIGACAO:\n" + l.transcricao), {}, fetchImpl);
-        await db.insert("auditorias", [{ ligacao_id: l.id, vendedor_id: l.vendedor_id, msg_count: 0, ...a }], { onConflict: "ligacao_id", returning: false });
-        if (a.critico) await avisarCritico(db, R, l.vendedor_id, a, "/ligacoes", l.contato);
-        feitos++;
-      } catch (e) { console.error(`[auditoria] ligacao ${l.id}:`, e.message); }
-    }
+  // ligacoes gravadas: saem daqui e rodam a cada minuto no tick rapido (auditarLigacoes), logo depois da transcricao
+  return feitos;
+}
+
+// Ligacoes gravadas (upload na tela Ligacoes ou gravacao do WhatsApp) ja transcritas e ainda sem nota. Roda a cada minuto
+// (tick rapido), logo depois da transcricao, e varias por vez: o time sobe muitas gravacoes de uma vez e, na rodada de
+// 5 min, elas ficavam no fim da fila, uma por uma, depois de todas as conversas (pedido da gestao, 10/12/2026).
+export async function auditarLigacoes(db, { fetchImpl = fetch, ate = null, estado = {}, paralelo = 3 } = {}) {
+  if (!provedor() && fetchImpl === fetch) return 0;
+  const R0 = await carregarRegras(db);
+  if (!R0.s.auditoria_automatica) return 0;
+  const cache = new Map([[R0.org, R0]]);
+  const regrasDe = async org => { if (!org || org === R0.org) return R0; if (!cache.has(org)) cache.set(org, await carregarRegras(db, org)); return cache.get(org); };
+  const ligs = await db.select("ligacoes", { select: "id,org_id,vendedor_id,contato,transcricao", filters: { transcricao: "not.is.null" }, order: "iniciada_em.desc", limit: 50 });
+  if (!ligs.length) return 0;
+  const ja = new Set((await db.select("auditorias", { select: "ligacao_id", filters: { ligacao_id: `in.(${ligs.map(l => l.id).join(",")})` } })).map(a => a.ligacao_id));
+  const fila = [];
+  for (const l of ligs) {
+    const R = await regrasDe(l.org_id);
+    if (ja.has(l.id) || l.transcricao.startsWith("[") || R.ignorados.has(chaveTelefone(l.contato))) continue;
+    fila.push([l, R]);
   }
+  let feitos = 0;
+  const auditar = async ([l, R]) => {
+    try {
+      const a = await auditarTexto(R, l.vendedor_id, cortar("TRANSCRICAO DA LIGACAO:\n" + l.transcricao), {}, fetchImpl);
+      await db.insert("auditorias", [{ ligacao_id: l.id, vendedor_id: l.vendedor_id, msg_count: 0, ...a }], { onConflict: "ligacao_id", returning: false });
+      if (a.critico) await avisarCritico(db, R, l.vendedor_id, a, "/ligacoes", l.contato);
+      feitos++;
+    } catch (e) { console.error(`[auditoria] ligacao ${l.id}:`, e.message); }
+  };
+  for (let i = 0; i < fila.length; i += paralelo) {
+    if (ate && Date.now() > ate) { estado.incompleto = true; break; }
+    await Promise.all(fila.slice(i, i + paralelo).map(auditar));
+  }
+  if (feitos) console.log(`[auditoria] ${feitos} ligacoes auditadas`);
   return feitos;
 }

@@ -15,29 +15,34 @@ async function whisper(buffer, nome, fetchImpl = fetch) {
   return String(j.text || "").trim();
 }
 
-// Transcreve audios de WhatsApp e gravacoes de ligacoes que ainda nao tem texto
-export async function transcribePending(db) {
+// Transcreve gravacoes de ligacoes e audios de WhatsApp que ainda nao tem texto. Ligacoes primeiro (o time sobe varias de uma
+// vez e espera a nota) e 3 por vez; para antes do limite de tempo (ate) e a proxima volta (1 min) continua.
+export async function transcribePending(db, { ate = null, paralelo = 3 } = {}) {
   if (!cfg.transcribeKey) { if (!avisou) { console.log("[transcricao] TRANSCRIBE_API_KEY vazia: audios ficam sem texto."); avisou = true; } return 0; }
   let feitos = 0;
-  for (const [tabela, filtro] of [["mensagens", { tipo: "eq.audio" }], ["ligacoes", {}]]) {
-    const rows = await db.select(tabela, { select: tabela === "mensagens" ? "id,audio_url,conversa_id" : "id,audio_url", filters: { ...filtro, transcricao: "is.null", audio_url: "not.is.null" }, order: "id", limit: 10 });
-    for (const r of rows) {
-      const key = `${tabela}:${r.id}`;
-      try {
-        const buf = await db.download(r.audio_url);
-        const texto = buf.length > 25 * 1024 * 1024 ? "[audio grande demais para transcrever]" : (await whisper(buf, r.audio_url.split("/").pop())) || "[sem fala detectada]";
-        await db.update(tabela, { id: `eq.${r.id}` }, { transcricao: texto });
-        // audio com sinal de venda, ou qualquer audio numa conversa com reuniao em negociacao: reaudita com o texto ja transcrito
-        if (r.conversa_id) {
-          const pend = !temSinal(texto) && (await db.select("conversas", { select: "reuniao_pendente", filters: { id: `eq.${r.conversa_id}` } }))[0]?.reuniao_pendente;
-          if (temSinal(texto) || pend) await db.update("conversas", { id: `eq.${r.conversa_id}` }, { auditar_rapido: true });
-        }
-        feitos++;
-      } catch (e) {
-        const n = (fails.get(key) || 0) + 1; fails.set(key, n);
-        console.error(`[transcricao] ${key} (tentativa ${n}):`, e.message);
-        if (n >= 3) await db.update(tabela, { id: `eq.${r.id}` }, { transcricao: "[nao foi possivel transcrever]" });
+  const um = async (tabela, r) => {
+    const key = `${tabela}:${r.id}`;
+    try {
+      const buf = await db.download(r.audio_url);
+      const texto = buf.length > 25 * 1024 * 1024 ? "[audio grande demais para transcrever]" : (await whisper(buf, r.audio_url.split("/").pop())) || "[sem fala detectada]";
+      await db.update(tabela, { id: `eq.${r.id}` }, { transcricao: texto });
+      // audio com sinal de venda, ou qualquer audio numa conversa com reuniao em negociacao: reaudita com o texto ja transcrito
+      if (r.conversa_id) {
+        const pend = !temSinal(texto) && (await db.select("conversas", { select: "reuniao_pendente", filters: { id: `eq.${r.conversa_id}` } }))[0]?.reuniao_pendente;
+        if (temSinal(texto) || pend) await db.update("conversas", { id: `eq.${r.conversa_id}` }, { auditar_rapido: true });
       }
+      feitos++;
+    } catch (e) {
+      const n = (fails.get(key) || 0) + 1; fails.set(key, n);
+      console.error(`[transcricao] ${key} (tentativa ${n}):`, e.message);
+      if (n >= 3) await db.update(tabela, { id: `eq.${r.id}` }, { transcricao: "[nao foi possivel transcrever]" });
+    }
+  };
+  for (const [tabela, filtro] of [["ligacoes", {}], ["mensagens", { tipo: "eq.audio" }]]) {
+    const rows = await db.select(tabela, { select: tabela === "mensagens" ? "id,audio_url,conversa_id" : "id,audio_url", filters: { ...filtro, transcricao: "is.null", audio_url: "not.is.null" }, order: "id", limit: 12 });
+    for (let i = 0; i < rows.length; i += paralelo) {
+      if (ate && Date.now() > ate) return feitos;
+      await Promise.all(rows.slice(i, i + paralelo).map(r => um(tabela, r)));
     }
   }
   return feitos;
