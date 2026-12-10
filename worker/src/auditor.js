@@ -430,16 +430,41 @@ export async function runAudits(db, { fetchImpl = fetch, now = Date.now(), final
   return feitos;
 }
 
+// Conversa do lead da ligacao (mesmo telefone, a mais recente; do mesmo vendedor quando houver). Ligacao enviada com nome no
+// lugar do telefone fica sem conversa: e auditada so pela transcricao.
+async function conversaDaLigacao(db, l) {
+  const d = String(l.contato || "").replace(/\D/g, "");
+  if (d.length < 10) return null;
+  const cs = await db.select("conversas", { select: "id,org_id,vendedor_id,instancia_id,contato,telefone,contato_nome,canal,data,ultima_msg_em", filters: { telefone: `like.*${d.slice(-8)}` }, order: "ultima_msg_em.desc", limit: 10 });
+  return cs.find(c => c.vendedor_id === l.vendedor_id) || cs[0] || null;
+}
+
+// Mensagens com o lead antes da ligacao (WhatsApp e CRM, ultimos N dias), so como contexto, igual ao historico das conversas
+async function historicoDaLigacao(db, c, quandoLig, dias) {
+  if (!c || !dias) return "";
+  const d = String(c.telefone || c.contato || "").replace(/\D/g, "").slice(-8);
+  const convs = await db.select("conversas", { select: "id,data", filters: { telefone: `like.*${d}`, data: `gte.${addDays(te(quandoLig), -dias)}` }, order: "data", limit: 40 });
+  const ms = [];
+  for (const x of convs) ms.push(...(await db.select("mensagens", { select: "remetente,texto,tipo,transcricao,enviada_em", filters: { conversa_id: `eq.${x.id}` }, order: "enviada_em" })).filter(m => m.enviada_em && m.enviada_em <= quandoLig));
+  if (!ms.length) return "";
+  const t = ms.sort((x, y) => String(x.enviada_em).localeCompare(String(y.enviada_em))).map(linha).join("\n");
+  return `HISTÓRICO DAS CONVERSAS COM ESTE LEAD ANTES DA LIGAÇÃO (só contexto, não avalie):\n${t.length > 6000 ? "..." + t.slice(t.length - 6000) : t}`;
+}
+
 // Ligacoes gravadas (upload na tela Ligacoes ou gravacao do WhatsApp) ja transcritas e ainda sem nota. Roda a cada minuto
 // (tick rapido), logo depois da transcricao, e varias por vez: o time sobe muitas gravacoes de uma vez e, na rodada de
 // 5 min, elas ficavam no fim da fila, uma por uma, depois de todas as conversas (pedido da gestao, 10/12/2026).
-export async function auditarLigacoes(db, { fetchImpl = fetch, ate = null, estado = {}, paralelo = 3 } = {}) {
+// Auditada como as conversas (pedido da gestao, 10/12/2026): mesma rubrica da funcao, vendedor e lead no cabecalho, dia e hora
+// da ligacao (para "amanha", "quinta as 15h"), historico das mensagens com o lead, correcao do dia da semana, remarcacao e
+// reuniao confirmada na ligacao vai para a agenda (Weevo). Os avisos de venda e marcacao no WhatsApp continuam so pelas
+// conversas, para nao avisar duas vezes a mesma venda.
+export async function auditarLigacoes(db, { fetchImpl = fetch, agendaFetch = fetch, envio, ate = null, estado = {}, paralelo = 3 } = {}) {
   if (!provedor() && fetchImpl === fetch) return 0;
   const R0 = await carregarRegras(db);
   if (!R0.s.auditoria_automatica) return 0;
   const cache = new Map([[R0.org, R0]]);
   const regrasDe = async org => { if (!org || org === R0.org) return R0; if (!cache.has(org)) cache.set(org, await carregarRegras(db, org)); return cache.get(org); };
-  const ligs = await db.select("ligacoes", { select: "id,org_id,vendedor_id,contato,transcricao", filters: { transcricao: "not.is.null" }, order: "iniciada_em.desc", limit: 50 });
+  const ligs = await db.select("ligacoes", { select: "id,org_id,vendedor_id,contato,transcricao,duracao_seg,iniciada_em,criado_em", filters: { transcricao: "not.is.null" }, order: "iniciada_em.desc", limit: 50 });
   if (!ligs.length) return 0;
   const ja = new Set((await db.select("auditorias", { select: "ligacao_id", filters: { ligacao_id: `in.(${ligs.map(l => l.id).join(",")})` } })).map(a => a.ligacao_id));
   const fila = [];
@@ -451,9 +476,24 @@ export async function auditarLigacoes(db, { fetchImpl = fetch, ate = null, estad
   let feitos = 0;
   const auditar = async ([l, R]) => {
     try {
-      const a = await auditarTexto(R, l.vendedor_id, cortar("TRANSCRICAO DA LIGACAO:\n" + l.transcricao), {}, fetchImpl);
+      const quandoLig = l.iniciada_em || l.criado_em || new Date().toISOString();
+      const conv = await conversaDaLigacao(db, l);
+      const c = conv ? { ...conv, vendedor_id: l.vendedor_id } : null; // a ligacao e de quem ligou
+      const hist = await historicoDaLigacao(db, conv, quandoLig, R.s.historico_dias ?? 7);
+      const dur = Number(l.duracao_seg) > 0 ? ` · duração ${Math.floor(l.duracao_seg / 60)}min${String(l.duracao_seg % 60).padStart(2, "0")}s` : "";
+      const quem = `Vendedor: ${R.nomes.get(l.vendedor_id) || "sem nome"} · Lead: ${conv?.contato_nome || l.contato || "nome não informado"}\n`;
+      const cab = `LIGAÇÃO TELEFÔNICA ${quando(quandoLig)}${dur}. O texto é a transcrição automática do áudio da ligação, sem separar quem fala: identifique pelo contexto o que é do vendedor e o que é do cliente.\n\n`;
+      const corpo = `TRANSCRIÇÃO DA LIGAÇÃO (avalie esta):\n${cortar(l.transcricao)}`;
+      let a = await auditarTexto(R, l.vendedor_id, quem + cab + (hist ? `${hist}\n\n${corpo}` : corpo), {}, fetchImpl);
+      const comoMsg = [{ remetente: "vendedor", texto: l.transcricao, enviada_em: quandoLig }];
+      if (a.reuniao) a = { ...a, reuniao: corrigirDiaDaSemana(a.reuniao, comoMsg) };
+      if (c && R.padrao && !a.remarcacao && (a.reuniao || a.tipo_agendamento === "imersao")) {
+        if (await reuniaoAnterior(db, c, R, { inicio: a.reuniao?.data && a.reuniao?.hora ? `${a.reuniao.data}T${a.reuniao.hora}:00-03:00` : null })) a = { ...a, ...marcacao({ ...a, remarcacao: true, agendou: a.agendou, tipo_agendamento: a.tipo_agendamento }, "sdr"), reuniao: a.reuniao ? { ...a.reuniao, remarcacao: true } : a.reuniao };
+      }
       await db.insert("auditorias", [{ ligacao_id: l.id, vendedor_id: l.vendedor_id, msg_count: 0, ...a }], { onConflict: "ligacao_id", returning: false });
-      if (a.critico) await avisarCritico(db, R, l.vendedor_id, a, "/ligacoes", l.contato);
+      if (a.critico) await avisarCritico(db, R, l.vendedor_id, a, "/ligacoes", conv?.contato_nome || l.contato);
+      // reuniao combinada na ligacao (ex.: SDR confirma por telefone): vai para a agenda pela conversa do lead
+      if (c && R.padrao && a.reuniao) try { await sincronizarReuniao(db, R, c, a.reuniao, { fetchImpl: agendaFetch, ...(envio ? { envio } : {}) }); } catch (e) { console.error(`[agenda] ligacao ${l.id}:`, e.message); }
       feitos++;
     } catch (e) { console.error(`[auditoria] ligacao ${l.id}:`, e.message); }
   };

@@ -34,15 +34,21 @@ assert.equal(await transcribePending(db, { ate: Date.now() - 1 }), 0, "sem tempo
 globalThis.fetch = realFetch;
 db.tables.ligacoes.find(l => l.id === "l99").transcricao = "[nao foi possivel transcrever]";
 
-// auditoria: varias por vez, sem repetir, sem a que nao foi transcrita
+// auditoria: varias por vez, sem repetir, sem a que nao foi transcrita; contexto igual ao das conversas
+db.tables.conversas = [{ id: "c0", vendedor_id: VEND, instancia_id: "i1", contato: "5584990000000", telefone: "5584990000000", contato_nome: "Joao Lead", canal: "crm", data: new Date().toISOString().slice(0, 10), ultima_msg_em: new Date(Date.now() - 3600_000).toISOString() }];
+db.tables.mensagens.push({ id: "h1", conversa_id: "c0", remetente: "cliente", texto: "me liga depois do almoco", tipo: "texto", enviada_em: new Date(Date.now() - 3600_000).toISOString() });
+const prompts = [];
 let chamadas = 0, simultaneas = 0, max = 0;
-const ia = async () => {
+const ia = async (_u, o) => {
+  prompts.push(JSON.parse(o.body).messages[0].content);
   chamadas++; simultaneas++; max = Math.max(max, simultaneas); await new Promise(r => setTimeout(r, 5)); simultaneas--;
   return { ok: true, json: async () => ({ content: [{ text: "```json\n" + JSON.stringify({ notas: [{ criterio: "abertura", nota: 4 }, { criterio: "descoberta", nota: 3 }], qualidade: "boa", etapa: "agendamento", efetiva: true, agendou: false, venda: { detectada: false }, gatilhos: {}, resumo: "r", pontos_fortes: "f", pontos_melhoria: "m", objecoes: "" }) + "\n```" }] }) };
 };
 assert.equal(await auditarLigacoes(db, { fetchImpl: ia }), 12);
 assert.equal(chamadas, 12, "a transcricao com [..] nao e auditada");
 assert.equal(max, 3, "3 auditorias por vez");
+const pJoao = prompts.find(p => p.includes("Joao Lead"));
+assert.ok(pJoao && pJoao.includes("Vendedor: Daniel") && pJoao.includes("LIGAÇÃO TELEFÔNICA") && pJoao.includes("me liga depois do almoco") && pJoao.includes("TRANSCRIÇÃO DA LIGAÇÃO"), "vendedor, lead, dia da ligacao e historico do lead, como nas conversas");
 assert.equal(db.tables.auditorias.filter(a => a.ligacao_id).length, 12);
 assert.equal(await auditarLigacoes(db, { fetchImpl: ia }), 0, "rodar de novo nao repete");
 // numero ignorado fica de fora
