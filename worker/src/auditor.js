@@ -464,13 +464,13 @@ export async function auditarLigacoes(db, { fetchImpl = fetch, agendaFetch = fet
   if (!R0.s.auditoria_automatica) return 0;
   const cache = new Map([[R0.org, R0]]);
   const regrasDe = async org => { if (!org || org === R0.org) return R0; if (!cache.has(org)) cache.set(org, await carregarRegras(db, org)); return cache.get(org); };
-  const ligs = await db.select("ligacoes", { select: "id,org_id,vendedor_id,contato,transcricao,duracao_seg,iniciada_em,criado_em", filters: { transcricao: "not.is.null" }, order: "iniciada_em.desc", limit: 50 });
+  const ligs = await db.select("ligacoes", { select: "id,org_id,vendedor_id,contato,transcricao,duracao_seg,iniciada_em,criado_em,nao_auditar", filters: { transcricao: "not.is.null" }, order: "iniciada_em.desc", limit: 50 });
   if (!ligs.length) return 0;
   const ja = new Set((await db.select("auditorias", { select: "ligacao_id", filters: { ligacao_id: `in.(${ligs.map(l => l.id).join(",")})` } })).map(a => a.ligacao_id));
   const fila = [];
   for (const l of ligs) {
     const R = await regrasDe(l.org_id);
-    if (ja.has(l.id) || l.transcricao.startsWith("[") || R.ignorados.has(chaveTelefone(l.contato))) continue;
+    if (ja.has(l.id) || l.nao_auditar || l.transcricao.startsWith("[") || R.ignorados.has(chaveTelefone(l.contato))) continue;
     fila.push([l, R]);
   }
   let feitos = 0;

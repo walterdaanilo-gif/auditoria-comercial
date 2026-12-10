@@ -1136,3 +1136,6 @@ alter table public.audit_settings
   add column if not exists meta_sdr2_agendadas_mes integer check (meta_sdr2_agendadas_mes is null or meta_sdr2_agendadas_mes between 0 and 100000),
   add column if not exists meta_sdr2_realizadas integer check (meta_sdr2_realizadas is null or meta_sdr2_realizadas between 0 and 1000),
   add column if not exists meta_sdr2_realizadas_mes integer check (meta_sdr2_realizadas_mes is null or meta_sdr2_realizadas_mes between 0 and 100000);
+
+-- Ligacoes: gestao removeu a auditoria (a automatica nao refaz), igual conversas.nao_auditar (10/12/2026)
+alter table public.ligacoes add column if not exists nao_auditar boolean not null default false;
