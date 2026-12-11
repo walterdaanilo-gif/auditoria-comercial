@@ -771,7 +771,7 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
       {/* ligacoes atendidas do SDR 1 (pedido da gestao, 11/12/2026); o closer (Walter) nao mostra mais as reunioes agendadas */}
       {p.ligacoes && !p.sdr2 && temItem(q, "ligacoes_sdr") && <MetaBarra rotulo="Ligações atendidas" extra={`de ${inteiro(p.ligacoes.total)} feitas`} v={p.ligacoes.v} meta={p.ligacoes.meta} ritmoPct={ritmoPct} compacto={compacto} linha={apertado} />}
       {reun && <QuadroMeta rotulo="Reuniões realizadas" v={p.reunioes!.v} meta={p.reunioes!.meta} ritmoPct={ritmoPct} compacto={compacto} linha={graf}
-        modal={p.reunioes!.lista ? { titulo: `Reuniões realizadas · ${p.nome}`, sub: "cartões que entraram na etapa “Diagnóstico realizado” do CRM no período", linhas: p.reunioes!.lista } : null} />}
+        modal={p.reunioes!.lista ? { titulo: `Reuniões realizadas · ${p.nome}`, sub: "cartões que entraram na etapa “Diagnóstico realizado” (ou foram direto para “Ganho”) do CRM no período", linhas: p.reunioes!.lista } : null} />}
       {/* SDR 2: presenca no workshop e reunioes (etapas do funil Workshop), so o numero; clicar abre os cartoes */}
       {p.sdr2 && ([["Presença no workshop", "Veio ao workshop", p.sdr2.presenca], ["Reuniões agendadas", "Diagnóstico agendado", p.sdr2.agendadas], ["Reuniões realizadas", "Diagnóstico realizado", p.sdr2.realizadas]] as const).map(([rotulo, etapa, x]) =>
         <QuadroMeta key={rotulo} rotulo={rotulo} v={x.v} meta={x.meta} ritmoPct={ritmoPct} compacto={compacto} bloco={!graf} linha={graf}

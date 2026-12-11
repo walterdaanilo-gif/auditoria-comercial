@@ -27,7 +27,9 @@ const ehSdr2 = (p: { nome: string }) => /^wyllyanne\b/i.test(p.nome.trim());
 const ETAPA_PRESENCA = /veio_ao_workshop/, ETAPA_AGENDADO = /^custom_diagnostico_agendado$/, ETAPA_REALIZADO = /^resolved$/;
 // reuniao feita pelo closer = "Diagnostico realizado" do funil Vendas 2. So o codigo exato: "Veio ao workshop" do funil Workshop tambem
 // termina em diagnostico_realizado (custom_veio_ao_workshop_diagnostico_realizado) e entrava por engano (gestao, 09/12/2026)
-const ETAPA_REALIZADO_CLOSER = /^custom_vendas_2_diagnostico_realizado$/;
+// O cartao que o closer levou direto para "Ganho" (sem passar por Diagnostico realizado) tambem conta: se fechou, a reuniao
+// aconteceu (igual ao SSB; gestao, 11/12/2026, ex.: Eduardo Cariello na semana de 04 a 10/12)
+const ETAPA_REALIZADO_CLOSER = /^custom_vendas_2_(diagnostico_realizado|ganho)$/;
 const ddmm = (d: string) => d.slice(8, 10) + "/" + d.slice(5, 7);
 const util = ehUtil; // seg a sex, sem feriado nacional
 const sigla = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
@@ -70,7 +72,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     comRetentativa(() => db.rpc("conversas_sem_retorno_org", { p_org: org, p_from: somaDias(hojeReal, -30), p_to: hojeReal, p_min: 15 })),
     // closer: cartoes que ENTRARAM em "Diagnostico realizado" (reuniao feita) no funil do CRM (tabela crm_etapas)
     // + "Veio ao workshop" e "Diagnostico agendado" do funil Workshop: os quadros do SDR 2 (07/12/2026)
-    db.from("crm_etapas").select("conversa_id,vendedor_id,etapa,anterior,em,crm_conversas(contato_nome,telefone)").eq("org_id", org).or("etapa.like.%diagnostico_realizado,etapa.like.%reuniao_de_diagnostico,etapa.like.%diagnostico_agendado,etapa.like.%veio_ao_workshop%,etapa.eq.resolved")
+    db.from("crm_etapas").select("conversa_id,vendedor_id,etapa,anterior,em,crm_conversas(contato_nome,telefone)").eq("org_id", org).or("etapa.like.%diagnostico_realizado,etapa.like.%reuniao_de_diagnostico,etapa.like.%diagnostico_agendado,etapa.like.%veio_ao_workshop%,etapa.eq.resolved,etapa.eq.custom_vendas_2_ganho")
       .gte("em", `${ini}T00:00:00-03:00`).lte("em", `${hoje}T23:59:59.999-03:00`).limit(5000),
     // follow-ups atrasados agora, por vendedor (retrato que o worker grava a cada 10 min e o Atualizar refaz na hora, mesma regra do aviso)
     // "*": a coluna "leads" (lista dos clientes) pode ainda nao existir no banco; sem ela a TV mostra so o numero
@@ -352,7 +354,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     { etapa: "Inscritos no workshop", n: inscritosCrm.filter((r) => r.data >= FUNIL_DESDE).length, obs: "etapa Inscrito no workshop" },
     { etapa: "Vieram ao workshop", n: vieram, obs: "etapa Veio ao workshop" },
     { etapa: "Diagnóstico agendado", n: conta(etapas, /reuniao_de_diagnostico$/), obs: "etapa Reunião de diagnóstico" },
-    { etapa: "Diagnóstico realizado", n: conta(etapas, ETAPA_REALIZADO_CLOSER), obs: "etapa Diagnóstico realizado" },
+    { etapa: "Diagnóstico realizado", n: conta(etapas, ETAPA_REALIZADO_CLOSER), obs: "etapa Diagnóstico realizado (ou direto para Ganho)" },
     { etapa: "Vendas fechadas", n: vendasFechadas, obs: "etapa Venda fechada, só vendas do time; cada produto vendido conta 1" },
   ];
   kpis.conversao_total = hoje < FUNIL_DESDE ? { valor: null, sub: "o funil começa a contar em 26/11", tom: "neutro", funil }
