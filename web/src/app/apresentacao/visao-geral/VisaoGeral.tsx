@@ -401,9 +401,10 @@ function MetaBarra({ rotulo, extra, v, meta, ritmoPct, compacto = false, bloco =
 function TaxaBarra({ t, compacto, largo, linha = false }: { t: NonNullable<Pessoa["taxa"]>; compacto: boolean; largo: boolean; linha?: boolean }) {
   const taxa = t.pessoas > 0 ? (t.inscricoes / t.pessoas) * 100 : 0;
   const fmt = (x: number) => `${x < 10 && Math.round(x) !== x ? (Math.round(x * 10) / 10).toString().replace(".", ",") : Math.round(x)}%`;
-  // a conta aparece no titulo (pedido da gestao 11/12/2026): "31 inscrições ÷ 151 pessoas"; cartao estreito: corta com "..."
-  const titulo = <span className="mu nw" title={`${inteiro(t.inscricoes)} inscrições no workshop ÷ ${inteiro(t.pessoas)} pessoas diferentes atendidas no período = ${fmt(taxa)}`}
-    style={{ fontWeight: 600, color: C.texto, fontSize: compacto ? 17 : 19, overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>Taxa de inscrição<span style={{ fontWeight: 500, color: C.mute, fontSize: compacto ? 15 : 16 }}> · {inteiro(t.inscricoes)}{largo && t.meta != null ? ` inscriç${t.inscricoes === 1 ? "ão" : "ões"}` : ""} ÷ {inteiro(t.pessoas)} pessoa{t.pessoas === 1 ? "" : "s"}</span></span>;
+  // a conta aparece no titulo (pedido da gestao 11/12/2026): "31 inscrições ÷ 151 conversas" (conversas = pessoas diferentes,
+  // cada uma conta uma vez no periodo); cartao estreito: corta com "..."
+  const titulo = <span className="mu nw" title={`${inteiro(t.inscricoes)} inscrições no workshop ÷ ${inteiro(t.pessoas)} conversas (pessoas diferentes atendidas no período, cada uma conta uma vez) = ${fmt(taxa)}`}
+    style={{ fontWeight: 600, color: C.texto, fontSize: compacto ? 17 : 19, overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>Taxa de inscrição<span style={{ fontWeight: 500, color: C.mute, fontSize: compacto ? 15 : 16 }}> · {inteiro(t.inscricoes)}{largo && t.meta != null ? ` inscriç${t.inscricoes === 1 ? "ão" : "ões"}` : ""} ÷ {inteiro(t.pessoas)} conversa{t.pessoas === 1 ? "" : "s"}</span></span>;
   if (t.meta == null) return (
     <div className="row nw" style={{ alignItems: "baseline", gap: 8 }}>{titulo}<div style={{ flex: 1 }} /><span className="vl" style={{ fontSize: compacto ? 32 : 40 }}>{fmt(taxa)}</span></div>
   );
