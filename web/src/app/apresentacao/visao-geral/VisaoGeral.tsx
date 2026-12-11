@@ -615,7 +615,8 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
       <LadoALado largo={largo}
         a={fup ? <QuadroFollowups f={p.followups!} nome={p.nome} compacto={compacto} estreito={largo && !!p.semRetorno && temItem(q, "semretorno_sdr")} /> : null}
         b={p.semRetorno && temItem(q, "semretorno_sdr") ? <QuadroSemRetorno s={p.semRetorno} nome={p.nome} compacto={compacto} estreito={largo && fup} /> : null} />
-      {temItem(q, "vendas") && !p.sdr2 && <div style={{ marginTop: "auto", background: "var(--vg-destaque)", borderRadius: 12, padding: compacto ? "8px 16px" : "10px 16px", display: "flex", flexDirection: "column", gap: compacto ? 2 : 4 }}>
+      {/* vendas pagas so no cartao do closer: o do SDR (Daniel) nao mostra mais (pedido da gestao, 11/12/2026) */}
+      {temItem(q, "vendas") && p.tipo === "closer" && <div style={{ marginTop: "auto", background: "var(--vg-destaque)", borderRadius: 12, padding: compacto ? "8px 16px" : "10px 16px", display: "flex", flexDirection: "column", gap: compacto ? 2 : 4 }}>
         {/* compacto: a quantidade sobe para a linha do titulo (uma linha a menos) */}
         <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
           <span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: compacto ? 17 : 19 }}>Vendas pagas</span>
