@@ -42,6 +42,10 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   const fim = mensal ? `${hoje.slice(0, 8)}${String(new Date(Date.UTC(ano, mes, 0)).getUTCDate()).padStart(2, "0")}` : hoje;
   const diaUtil = diasUteis(ini, hoje), diasUteisMes = mensal ? diasUteis(ini, fim) : diaUtil;
   const ritmoPct = (Math.max(diaUtil, 1) / diasUteisMes) * 100;
+  // periodo de um dia so (Hoje ou uma data livre): mostra a META DO DIA de faturamento (11/12/2026, pedido da gestao)
+  // = (meta do mes - vendido no mes antes desse dia) / dias uteis que faltam no mes, contando o proprio dia
+  const umDia = !mensal && ini === hoje;
+  const fimDoMes = `${hoje.slice(0, 8)}${String(new Date(Date.UTC(ano, mes, 0)).getUTCDate()).padStart(2, "0")}`;
   const db = createAdminClient();
   // consulta pesada que as vezes estoura o tempo do banco (ex.: durante a sincronizacao do CRM): tenta ate 3 vezes antes de
   // desistir. Sem isso a TV mostrava 0 conversas e sumia com os leads sem retorno (30/11/2026)
@@ -51,7 +55,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     return r;
   };
 
-  const [rRes, rPerf, rInst, rCfg, resultados, rTem, rSem, rEtapas, rFup, rPres, rIns, rFunil, rEnt, rInterno, rConv, rHist] = await Promise.all([
+  const [rRes, rPerf, rInst, rCfg, resultados, rTem, rSem, rEtapas, rFup, rPres, rIns, rFunil, rEnt, rInterno, rConv, rHist, rMes] = await Promise.all([
     comRetentativa(() => db.rpc("resumo_sdr2", { p_from: ini, p_to: hoje })),
     db.from("profiles").select("id,nome,funcao,ativo,foto_url").order("nome"),
     db.from("instancias_whatsapp").select("vendedor_id").eq("org_id", org),
@@ -104,6 +108,8 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     // grafico dos follow-ups atrasados no cartao (11/12/2026): um ponto por dia, ultimos 14 dias ate hoje (nao segue o periodo,
     // como o numero do quadro). Tabela ainda nao criada (supabase/followups_historico.sql): sem grafico
     db.from("followups_historico").select("vendedor_id,dia,qtd").gte("dia", somaDias(hojeReal, -13)).lte("dia", hojeReal).limit(5000),
+    // meta do dia: vendas do mes ate o dia (a mesma lista da aba Resultados), so no periodo de um dia
+    umDia && hoje.slice(8) !== "01" ? listarResultados(db, org, `${hoje.slice(0, 8)}01`, hoje) : Promise.resolve(null),
   ]);
 
   const nomeDe = new Map(((rPerf.data ?? []) as Perfil[]).map((p) => [p.id, p.nome])); // quem vendeu, na lista de vendas do produto
@@ -131,6 +137,13 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     du++; serie.push({ du, real: acc, data: ddmm(d) });
   }
   if (serie.length) serie[serie.length - 1].real = acc; // venda de fim de semana entra no ultimo ponto
+  const metaMes = cfg.meta_fat_mes != null && Number(cfg.meta_fat_mes) > 0 ? Number(cfg.meta_fat_mes) : null;
+  let metaDia: VisaoGeralDados["fat"]["metaDia"] = null;
+  if (umDia && metaMes) {
+    const antes = (rMes?.linhas ?? []).filter((r) => contaNoFaturamento(r) && doTime(r) && r.data < hoje).reduce((t, v) => t + (v.valor ?? 0), 0);
+    const restam = diasUteis(hoje, fimDoMes);
+    metaDia = { valor: Math.max(metaMes - antes, 0) / restam, metaMes, antes, restam };
+  }
 
   // ---- pessoas ----
   // "marcacoes" na TV = so inscricoes no workshop (reuniao de imersao marcada nao entra; pedido da gestao 25/11).
@@ -340,7 +353,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     demo: false,
     atualizadoEm: horaBR(),
     periodo: { p: periodo.p, de: ini, ate: hoje, mensal, rotulo: periodo.rotulo, intervalo: mensal ? `01 a ${fim.slice(8)}/${fim.slice(5, 7)}` : ini === hoje ? ddmm(ini) : `${ddmm(ini)} a ${ddmm(hoje)}`, diaUtil, diasUteisMes },
-    fat: { real: acc, meta: mensal && cfg.meta_fat_mes != null ? Number(cfg.meta_fat_mes) : null, serie, datasUteis: diasEntre(ini, fim).filter(util).map(ddmm),
+    fat: { real: acc, meta: mensal ? metaMes : metaDia && metaDia.valor > 0 ? metaDia.valor : null, metaDia, serie, datasUteis: diasEntre(ini, fim).filter(util).map(ddmm),
       porProduto: ORDEM_PRODUTOS.map((produto) => {
         // quantidade: vendas + cortesias do workshop (R$ 0, desde 24/11); valor: so o que soma no faturamento
         const l = noTime.filter((v) => (v.produto ?? "outro") === produto);
