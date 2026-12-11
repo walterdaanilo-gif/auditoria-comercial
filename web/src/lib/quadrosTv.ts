@@ -19,7 +19,8 @@ export const CATALOGO: Record<QuadroId, DefQuadro> = {
   ligacoes: { nome: "Ligações atendidas", grande: false, descricao: "Ligações atendidas no período, do total de ligações feitas." },
   conversas_time: { nome: "Conversas trocadas do time", grande: false, descricao: "Soma dos SDRs contra a meta do período.", meta: "meta_sdr_conversas" },
   marcacoes_time: { nome: "Inscrições do time", grande: false, descricao: "Inscrições no workshop, soma dos SDRs contra a meta do período.", meta: "meta_sdr_marcacoes" },
-  conversao_total: { nome: "Conversão total", grande: false, descricao: "Vendas fechadas ÷ leads novos (telefones que apareceram pela 1ª vez no CRM no período, em qualquer etapa, sem o funil Interno). Clicar abre o funil: leads novos, inscritos, vieram ao workshop, diagnóstico agendado, realizado e vendas fechadas. Conta de 26/11 em diante." },
+  // id antigo mantido (as configuracoes salvas usam "conversao_total"); ate 11/12/2026 era vendas fechadas ÷ leads novos
+  conversao_total: { nome: "Workshop → fechamento", grande: false, descricao: "Vendas fechadas ÷ quem veio ao workshop no período, contra a meta de 35%. Clicar abre as passagens: workshop → reunião realizada (meta acima de 70%) e reunião → venda (acima de 50%). Conta de 24/11 em diante." },
   convites: { nome: "Convites do workshop", grande: false, descricao: "Inscrições por cupom 100%, membro Carbone ou cortesia (inscrito no workshop com valor zerado no CRM, desde 24/11), R$ 0, no período." },
 };
 export const IDS_QUADROS = Object.keys(CATALOGO) as QuadroId[];
