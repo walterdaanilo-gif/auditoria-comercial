@@ -55,7 +55,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     return r;
   };
 
-  const [rRes, rPerf, rInst, rCfg, resultados, rTem, rSem, rEtapas, rFup, rPres, rIns, rFunil, rEnt, rInterno, rConv, rHist, rMes] = await Promise.all([
+  const [rRes, rPerf, rInst, rCfg, resultados, rTem, rSem, rEtapas, rFup, rPres, rIns, rFunil, rEnt, rInterno, rConv, rHist, rMes, rPessoas] = await Promise.all([
     comRetentativa(() => db.rpc("resumo_sdr2", { p_from: ini, p_to: hoje })),
     db.from("profiles").select("id,nome,funcao,ativo,foto_url").order("nome"),
     db.from("instancias_whatsapp").select("vendedor_id").eq("org_id", org),
@@ -110,6 +110,9 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     db.from("followups_historico").select("vendedor_id,dia,qtd").gte("dia", somaDias(hojeReal, -13)).lte("dia", hojeReal).limit(5000),
     // meta do dia: vendas do mes ate o dia (a mesma lista da aba Resultados), so no periodo de um dia
     umDia && hoje.slice(8) !== "01" ? listarResultados(db, org, `${hoje.slice(0, 8)}01`, hoje) : Promise.resolve(null),
+    // taxa de inscricao do SDR 1 (11/12/2026): pessoas diferentes com quem cada vendedor trocou mensagens no periodo
+    // (supabase/taxa_inscricao.sql). Erro: o cartao volta a mostrar as conversas trocadas
+    comRetentativa(() => db.rpc("pessoas_atendidas_sdr", { p_from: ini, p_to: hoje })),
   ]);
 
   const nomeDe = new Map(((rPerf.data ?? []) as Perfil[]).map((p) => [p.id, p.nome])); // quem vendeu, na lista de vendas do produto
@@ -176,6 +179,9 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   const metaLig = cfg.meta_sdr_ligacoes != null && n(cfg.meta_sdr_ligacoes) > 0 ? n(cfg.meta_sdr_ligacoes) * diasUteisMes : null;
   const metaConvDia = n(cfg.meta_sdr_conversas ?? 25), metaMarcDia = n(cfg.meta_sdr_marcacoes ?? 6);
   const metaConv = metaConvDia * diasUteisMes, metaMarc = metaMarcDia * diasUteisMes;
+  // taxa de inscricao: meta em % (nao depende do periodo); pessoas atendidas por vendedor (null = consulta falhou)
+  const metaTaxa = cfg.meta_sdr_taxa_inscricao != null && n(cfg.meta_sdr_taxa_inscricao) > 0 ? n(cfg.meta_sdr_taxa_inscricao) : null;
+  const pessoasDe = rPessoas.error ? null : new Map(((rPessoas.data ?? []) as { vendedor_id: string; pessoas: number }[]).map((x) => [x.vendedor_id, n(x.pessoas)]));
   // metas do SDR 2 (Configuracoes): por dia util x dias uteis, igual as do SDR 1. Sem meta: null (a TV mostra so o numero)
   const metaSdr2 = (k: "presenca" | "agendadas" | "realizadas"): number | null => (cfg[`meta_sdr2_${k}`] != null ? n(cfg[`meta_sdr2_${k}`]) * diasUteisMes : null);
   const metaReun = n(cfg.meta_closer_reunioes) * diasUteisMes; // Configuracoes: reunioes de implementacao por dia util
@@ -218,6 +224,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
       marcacoes: tipo === "sdr" ? { v: t.marcacoes, meta: metaMarc, lista: listaInscricoes(p.id) } : null,
       vendasValor: vs.reduce((s, v) => s + (v.valor ?? 0), 0), vendasN: vs.length,
       ligacoes: tipo === "sdr" && !ehSdr2(p) ? { v: t.atendidas, total: t.ligacoes, meta: metaLig } : null,
+      taxa: tipo === "sdr" && !ehSdr2(p) && pessoasDe ? { inscricoes: t.marcacoes, pessoas: pessoasDe.get(p.id) ?? 0, meta: metaTaxa } : null,
       // meta das agendadas = a mesma das realizadas (Configuracoes: reunioes por dia util), ate ter meta propria
       agendadas: tipo === "closer" && etapas ? { v: noFunil(p.id, "reuniao_de_diagnostico"), meta: metaReun || null, lista: listaReunioes(p.id, "reuniao_de_diagnostico") } : null,
       reunioes: tipo === "closer" && etapas && metaReun ? { v: noFunil(p.id, ETAPA_REALIZADO_CLOSER), meta: metaReun, lista: listaReunioes(p.id) } : null,
