@@ -14,9 +14,6 @@ type Tempos = { vendedor_id: string; primeira_resposta_seg: number | null; tempo
 const n = (x: unknown) => Number(x) || 0;
 // inscricoes no workshop (card do SDR e quadro do time) vem da etapa "Inscrito no workshop" do CRM a partir deste dia (pedido da gestao, 25/11/2026)
 const INSCRICOES_CRM_DESDE = "2026-11-25";
-// Conversao total (funil) conta de 26/11 em diante: e quando o aviso do CRM passa a gravar as etapas do topo
-// (Lead novo, Lead trafego, Formulario abandonado), que antes se perdiam quando a conversa era encerrada
-const FUNIL_DESDE = "2026-11-26";
 const ORDEM_PRODUTOS = ["plataforma", "imersao", "incompany", "workshop", "outro"]; // desempate (a TV ordena pelo valor vendido)
 // SDR 2 = Wyllyanne (o mesmo da rotina do SDR); os quadros dela vem destas etapas do CRM (codigo da etapa)
 const ehSdr2 = (p: { nome: string }) => /^wyllyanne\b/i.test(p.nome.trim());
@@ -57,7 +54,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     return r;
   };
 
-  const [rRes, rPerf, rInst, rCfg, resultados, rTem, rSem, rEtapas, rFup, rPres, rIns, rFunil, rEnt, rInterno, rConv, rHist, rMes, rPessoas] = await Promise.all([
+  const [rRes, rPerf, rInst, rCfg, resultados, rTem, rSem, rEtapas, rFup, rPres, rIns, rInterno, rHist, rMes, rPessoas] = await Promise.all([
     comRetentativa(() => db.rpc("resumo_sdr2", { p_from: ini, p_to: hoje })),
     db.from("profiles").select("id,nome,funcao,ativo,foto_url").order("nome"),
     db.from("instancias_whatsapp").select("vendedor_id").eq("org_id", org),
@@ -86,27 +83,8 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
       ? db.from("auditorias").select("vendedor_id,conversas(data,canal,contato,contato_nome,telefone),ligacoes(iniciada_em,contato)").eq("org_id", org).eq("agendou", true)
           .or("tipo_agendamento.is.null,tipo_agendamento.eq.workshop").gte("criado_em", `${somaDias(ini, -15)}T00:00:00-03:00`).limit(5000)
       : Promise.resolve({ data: [], error: null }),
-    // Conversao total (funil), topo: TELEFONES que entraram em Lead novo, Lead trafego ou Formulario abandonado, de duas fontes:
-    // cartoes dos vendedores (crm_etapas, desde 12/11) e de qualquer numero do CRM, inclusive o Comercial inbound (crm_entradas, 26/11).
-    // Sem limite de inicio: o telefone que ja tinha entrado antes do periodo nao e lead novo.
-    db.from("crm_etapas").select("etapa,em,crm_conversas(telefone,criada_crm_em)").eq("org_id", org).or("etapa.like.%lead_novo,etapa.like.%trafego%,etapa.like.%formulario%")
-      .lte("em", `${hoje}T23:59:59.999-03:00`).limit(20000),
-    db.from("crm_entradas").select("telefone_chave,em,criada_crm_em").eq("org_id", org).lte("em", `${hoje}T23:59:59.999-03:00`).limit(20000),
     // cartoes no funil Interno do CRM (conversa do time, nao e cliente): saem dos Leads sem retorno (pedido da gestao 27/11/2026)
     db.from("crm_conversas").select("telefone").eq("org_id", org).like("status", "custom_interno_%").limit(5000),
-    // Leads novos (07/12/2026): todo telefone que aparece pela 1a vez no CRM (criacao da conversa), em qualquer etapa. Quase nenhum
-    // lead passa por Lead novo: a maioria chega direto em Aberta/Pendente, e so pelas etapas do topo o funil via 10 em vez de ~225
-    // em paginas de 1000 (limite de linhas por consulta da API do Supabase)
-    (async () => {
-      const todas: { telefone: string | null; criada_crm_em: string | null }[] = [];
-      for (let de = 0; de < 50000; de += 1000) {
-        const r = await db.from("crm_conversas").select("telefone,criada_crm_em").eq("org_id", org).lte("criada_crm_em", `${hoje}T23:59:59.999-03:00`).order("id").range(de, de + 999);
-        if (r.error) return { data: null, error: r.error };
-        todas.push(...(r.data ?? []));
-        if ((r.data ?? []).length < 1000) break;
-      }
-      return { data: todas, error: null };
-    })(),
     // grafico dos follow-ups atrasados no cartao (11/12/2026): um ponto por dia, ultimos 14 dias ate hoje (nao segue o periodo,
     // como o numero do quadro). Tabela ainda nao criada (supabase/followups_historico.sql): sem grafico
     db.from("followups_historico").select("vendedor_id,dia,qtd").gte("dia", somaDias(hojeReal, -13)).lte("dia", hojeReal).limit(5000),
@@ -316,51 +294,22 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     produtos: ALTOS.map((produto) => ({ produto, vendas: vendidas.filter((v) => v.produto === produto).length })),
   };
 
-  // ---- Conversao total = vendas fechadas / leads novos, com o funil no modal ----
-  // Cada etapa conta quem ENTROU nela no periodo, de 26/11 em diante (FUNIL_DESDE), tudo pelas etapas do CRM
-  // (nao acompanha as mesmas pessoas do topo ate a venda). Periodo todo antes de 26/11: o quadro avisa quando comeca.
-  const desdeFunil = `${FUNIL_DESDE}T00:00:00-03:00`;
-  // Leads novos = TELEFONES (DDD + 8 digitos) cuja PRIMEIRA entrada no topo caiu no periodo (e de 26/11 em diante). O mesmo lead
-  // com cartao na API (Comercial inbound) e outro recriado no numero da SDR conta uma vez, na data do primeiro (pedido da gestao, 26/11).
-  // crm_entradas com erro (ex.: tabela ainda nao criada): conta so pelos cartoes dos vendedores.
-  const chaveTel = (t: unknown) => { const d = String(t ?? "").replace(/\D/g, "").replace(/^55/, ""); return d.length >= 10 ? d.slice(0, 2) + d.slice(-8) : null; };
-  const primeiraEntrada = new Map<string, number>();
-  // A data do lead e quando ele CHEGOU: a criacao do cartao (primeira mensagem) se for antes de quando o vimos na etapa.
-  // Sem isso, um cartao parado ha dias em Lead novo (ex.: criado 20/11 no Comercial inbound) contava no dia em que o sistema o viu.
-  const viuEntrada = (tel: string | null, ...datas: (string | null | undefined)[]) => {
-    const t = Math.min(...datas.map((d) => (d ? Date.parse(d) : NaN)).filter((x) => !Number.isNaN(x)));
-    if (tel && Number.isFinite(t) && (!primeiraEntrada.has(tel) || t < primeiraEntrada.get(tel)!)) primeiraEntrada.set(tel, t);
-  };
-  type Cc = { telefone: string | null; criada_crm_em: string | null };
-  for (const e of (rFunil.data ?? []) as { em: string; crm_conversas: Cc | Cc[] | null }[]) {
-    const cc = Array.isArray(e.crm_conversas) ? e.crm_conversas[0] : e.crm_conversas;
-    viuEntrada(chaveTel(cc?.telefone), e.em, cc?.criada_crm_em);
-  }
-  if (!rEnt.error) for (const e of (rEnt.data ?? []) as { telefone_chave: string; em: string; criada_crm_em: string | null }[]) viuEntrada(e.telefone_chave, e.em, e.criada_crm_em);
-  if (!rConv.error) for (const c of (rConv.data ?? []) as Cc[]) viuEntrada(chaveTel(c.telefone), c.criada_crm_em);
-  const desdeLeads = Date.parse(`${ini > FUNIL_DESDE ? ini : FUNIL_DESDE}T00:00:00-03:00`);
-  const conta =(l: { conversa_id: string; etapa: string; em?: string }[] | null, re: RegExp) =>
-    (l ? new Set(l.filter((e) => re.test(e.etapa) && (!e.em || Date.parse(e.em) >= Date.parse(desdeFunil))).map((e) => e.conversa_id)).size : null);
-  const vieram = rPres.error ? null : new Set(((rPres.data ?? []) as { conversa_id: string; em: string }[]).filter((e) => Date.parse(e.em) >= Date.parse(desdeFunil)).map((e) => e.conversa_id)).size;
-  // so os que chegaram no periodo; conversa do time (funil Interno) nao e lead
-  const ateLeads = Date.parse(`${hoje}T23:59:59.999-03:00`);
-  const leadsNovos = rFunil.error && rConv.error ? null
-    : [...primeiraEntrada.entries()].filter(([tel, t]) => t >= desdeLeads && t <= ateLeads && !interno.has(tel.slice(-8))).length;
-  // vendas fechadas: as MESMAS da conversao do workshop (etapa Venda fechada, so do time: venda de numero nao conectado, como o do
-  // Rai, so entra se o Closer/SDR do negocio for do time), de 26/11 em diante, cada produto = uma venda
-  const vendasFechadas = vendidas.filter((v) => v.data >= FUNIL_DESDE).length;
+  // ---- Workshop -> fechamento (quadro "conversao_total"; ate 11/12/2026 era vendas fechadas / leads novos) ----
+  // Documento de indicadores da gestao (11/12/2026): a conversao que importa e workshop -> fechamento, meta acima de 35%. Clicar abre
+  // as duas passagens: workshop -> reuniao (meta acima de 70%) e reuniao -> fechamento (acima de 50%). Cada etapa conta quem ENTROU
+  // nela no periodo (nao acompanha as mesmas pessoas do workshop ate a venda). Mesmos numeros da conversao do workshop do closer.
+  const META_WS_FECHAMENTO = 35;
+  const realizadasFunil = etapas ? new Set(etapas.filter((e) => daEtapa(e.etapa, ETAPA_REALIZADO_CLOSER)).map((e) => e.conversa_id)).size : null;
   const funil = [
-    { etapa: "Leads novos", n: leadsNovos, obs: "telefones que apareceram pela 1ª vez no CRM no período, em qualquer etapa (sem o funil Interno)" },
-    { etapa: "Inscritos no workshop", n: inscritosCrm.filter((r) => r.data >= FUNIL_DESDE).length, obs: "etapa Inscrito no workshop" },
-    { etapa: "Vieram ao workshop", n: vieram, obs: "etapa Veio ao workshop" },
-    { etapa: "Diagnóstico agendado", n: conta(etapas, /reuniao_de_diagnostico$/), obs: "etapa Reunião de diagnóstico" },
-    { etapa: "Diagnóstico realizado", n: conta(etapas, ETAPA_REALIZADO_CLOSER), obs: "etapa Diagnóstico realizado (ou direto para Ganho)" },
-    { etapa: "Vendas fechadas", n: vendasFechadas, obs: "etapa Venda fechada, só vendas do time; cada produto vendido conta 1" },
+    { etapa: "Vieram ao workshop", n: conversao?.presentes ?? null, obs: "etapa Veio ao workshop" },
+    { etapa: "Reunião realizada", n: realizadasFunil, obs: "etapa Diagnóstico realizado (ou direto para Ganho) · meta: mais de 70% de quem veio" },
+    { etapa: "Vendas fechadas", n: conversao?.total ?? null, obs: "etapa Venda fechada, só do time, cada produto conta 1 · meta: mais de 50% das reuniões" },
   ];
-  kpis.conversao_total = hoje < FUNIL_DESDE ? { valor: null, sub: "o funil começa a contar em 26/11", tom: "neutro", funil }
-    : leadsNovos == null ? { valor: null, sub: "não foi possível ler o funil agora", tom: "neutro", funil }
-    : !leadsNovos ? { valor: null, sub: "nenhum lead novo registrado no período ainda", tom: "neutro", funil }
-    : { valor: `${Math.round((vendasFechadas / leadsNovos) * 1000) / 10}%`.replace(".", ","), sub: `${inteiro(vendasFechadas)} venda${vendasFechadas === 1 ? "" : "s"} fechada${vendasFechadas === 1 ? "" : "s"} de ${inteiro(leadsNovos)} leads novos`, tom: "neutro", funil };
+  const pctWs = conversao && conversao.presentes > 0 ? Math.round((conversao.total / conversao.presentes) * 100) : null;
+  kpis.conversao_total = !conversao ? { valor: null, sub: hoje < REGRA_ETAPAS_DESDE ? "a conversão do workshop começa a contar em 24/11" : "não foi possível ler agora", tom: "neutro", funil }
+    : pctWs == null ? { valor: null, sub: `ninguém veio ao workshop no período ainda · meta ${META_WS_FECHAMENTO}%`, tom: "neutro", funil }
+    : { valor: `${pctWs}%`, sub: `${inteiro(conversao.total)} venda${conversao.total === 1 ? "" : "s"} de ${inteiro(conversao.presentes)} que vieram ao workshop · meta ${META_WS_FECHAMENTO}%`,
+        tom: pctWs >= META_WS_FECHAMENTO ? "ok" : "warn", funil };
 
   return {
     demo: false,

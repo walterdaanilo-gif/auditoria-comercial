@@ -887,7 +887,7 @@ function DetalheFunil({ titulo, k, fechar }: { titulo: string; k: Kpi; fechar: (
         </div>
         {/* mesmo padrao das outras listas: cabecalho em uma linha, linhas com o nome em cima e a explicacao embaixo, numeros a direita */}
         <div style={{ display: "grid", gridTemplateColumns: GRADE_FUNIL, gap: "0 18px", padding: "0 16px", fontSize: 15, fontWeight: 700, letterSpacing: ".12em", textTransform: "uppercase", color: C.mute }}>
-          <span>Etapa</span><span className="nw" style={{ textAlign: "right" }}>Qtd.</span><span className="nw" style={{ textAlign: "right" }}>Da anterior</span><span className="nw" style={{ textAlign: "right" }}>Dos leads</span>
+          <span>Etapa</span><span className="nw" style={{ textAlign: "right" }}>Qtd.</span><span className="nw" style={{ textAlign: "right" }}>Da anterior</span><span className="nw" style={{ textAlign: "right" }}>Do workshop</span>
         </div>
         <div style={{ overflowY: "auto", display: "flex", flexDirection: "column", gap: 8, minHeight: 0 }}>
           {etapas.map((e, i) => (
@@ -902,7 +902,7 @@ function DetalheFunil({ titulo, k, fechar }: { titulo: string; k: Kpi; fechar: (
             </div>
           ))}
         </div>
-        <span className="mu">Cada etapa conta quem entrou nela no período (não são as mesmas pessoas do topo até a venda). “—” = ainda sem dado.</span>
+        <span className="mu">Cada etapa conta quem entrou nela no período (não são as mesmas pessoas do workshop até a venda). “—” = ainda sem dado.</span>
       </div>
     </div>
   );
