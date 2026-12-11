@@ -56,6 +56,8 @@ export type Settings = {
   meta_sdr2_presenca?: number | null; meta_sdr2_agendadas?: number | null; meta_sdr2_realizadas?: number | null;
   // TV (11/12/2026): maximo de follow-ups atrasados por pessoa e ligacoes atendidas por dia util do SDR 1; null = sem meta
   meta_followups_max?: number | null; meta_sdr_ligacoes?: number | null;
+  // TV (11/12/2026): meta da taxa de inscricao do SDR 1 (inscricoes / pessoas atendidas), em %; null = sem meta
+  meta_sdr_taxa_inscricao?: number | null;
   // quadros da tela da TV (ordem = ordem na lista); ausente ou null = quadros padrao
   tv_quadros?: QuadroCfg[] | null;
 };
@@ -168,6 +170,7 @@ export function validar(e: Estado): string[] {
   for (const m of [s.meta_closer_reunioes, s.meta_closer_vendas]) if (m !== null && !inteiro(m, 0, 1000)) erros.push("Metas do closer: use números de 0 a 1000.");
   for (const m of [s.meta_sdr2_presenca, s.meta_sdr2_agendadas, s.meta_sdr2_realizadas]) if (m != null && !inteiro(m, 0, 1000)) erros.push("Metas do SDR 2: use números de 0 a 1000.");
   if (s.meta_sdr_ligacoes != null && !inteiro(s.meta_sdr_ligacoes, 0, 1000)) erros.push("Meta de ligações atendidas: use números de 0 a 1000.");
+  if (s.meta_sdr_taxa_inscricao != null && !inteiro(s.meta_sdr_taxa_inscricao, 0, 100)) erros.push("Meta da taxa de inscrição: use um número de 0 a 100 (%).");
   if (s.meta_followups_max != null && !inteiro(s.meta_followups_max, 0, 1000)) erros.push("Meta de follow-ups atrasados: use números de 0 a 1000.");
   // meta de faturamento aceita centavos (ate 2 casas; a coluna e numeric(12,2))
   const fat = s.meta_fat_mes == null ? null : Number(s.meta_fat_mes);

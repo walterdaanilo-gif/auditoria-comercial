@@ -28,6 +28,9 @@ export type Pessoa = {
     lista?: { nome: string; quando: string; dias: number; semResposta: boolean; em?: string }[] } | null;
   // so SDR 1 (Daniel): ligacoes atendidas no periodo (v), do total feito (total), contra meta_sdr_ligacoes x dias uteis (null = sem meta)
   ligacoes?: { v: number; total: number; meta: number | null } | null;
+  // so SDR 1 (Daniel), no lugar das conversas trocadas (pedido da gestao 11/12/2026): inscricoes no workshop / pessoas diferentes
+  // com quem ele trocou mensagens no periodo (pessoas_atendidas_sdr). meta = % de Configuracoes (null = so a taxa)
+  taxa?: { inscricoes: number; pessoas: number; meta: number | null } | null;
 };
 
 export type QtdLista = { v: number; meta: number | null; lista: { cliente: string; data: string; em?: string }[] };
