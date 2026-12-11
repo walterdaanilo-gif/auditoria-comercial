@@ -22,7 +22,12 @@ export type Pessoa = {
   // so SDR 2: cartoes que entraram em "Veio ao workshop", "Diagnostico agendado" e "Diagnostico realizado" no periodo (sem meta).
   // Com isto o cartao nao mostra as vendas pagas
   sdr2?: { presenca: QtdLista; agendadas: QtdLista; realizadas: QtdLista } | null;
-  followups?: { qtd: number; maisAntigo: number | null; dias: number; lista?: { nome: string; quando: string; dias: number; semResposta: boolean; em?: string }[] } | null;
+  // meta = maximo de atrasados por pessoa (Configuracoes; null = sem meta). serie = um ponto por dia dos ultimos 14 dias
+  // (historico followups_historico; qtd null = dia sem calculo), para o grafico do cartao. Sem historico no banco: sem serie
+  followups?: { qtd: number; maisAntigo: number | null; dias: number; meta?: number | null; serie?: { data: string; qtd: number | null }[];
+    lista?: { nome: string; quando: string; dias: number; semResposta: boolean; em?: string }[] } | null;
+  // so SDR 1 (Daniel): ligacoes atendidas no periodo (v), do total feito (total), contra meta_sdr_ligacoes x dias uteis (null = sem meta)
+  ligacoes?: { v: number; total: number; meta: number | null } | null;
 };
 
 export type QtdLista = { v: number; meta: number | null; lista: { cliente: string; data: string; em?: string }[] };
