@@ -134,7 +134,8 @@ function pinta(d){
     $("metaTxt").innerHTML='de <b>'+moeda(f.meta)+'</b> · <b style="color:var(--label)">'+pc+'%</b> da meta do mês';
     bar.hidden=false;$("barraI").style.width=Math.min(100,pc)+"%";$("barraR").style.left="calc("+Math.min(100,f.ritmoPct||0)+"% - 1px)";
     $("ritmoTxt").textContent="Ritmo esperado hoje: "+Math.round(f.ritmoPct||0)+"% · dia útil "+pe.diaUtil+" de "+pe.diasUteisMes;
-    $("selo").innerHTML=dif>=0?selo("ok","no ritmo"):selo(dif>-10?"warn":"bad",Math.round(-dif)+" pts abaixo do ritmo");
+    var dv=f.real-f.meta*(f.ritmoPct||0)/100,rs=function(n){return "R$ "+Math.round(n).toLocaleString("pt-BR")};
+    $("selo").innerHTML=dv<-1e-6?selo(dif>-10?"warn":"bad","faltam "+rs(Math.max(1,Math.ceil(-dv-1e-6)))+" p/ o ritmo"):selo("ok",Math.floor(dv+1e-6)>=1?"+"+rs(Math.floor(dv+1e-6))+" à frente":"no ritmo");
     $("proj").innerHTML='<div class="prod"><span class="mu">Projeção do mês</span><b>'+moeda(f.projecao||0)+'</b></div><div class="prod"><span class="mu">Precisa por dia útil</span><b>'+(f.precisaPorDia!=null?moeda(f.precisaPorDia):"meta batida")+'</b></div>';
   }else{
     $("metaTxt").textContent="A meta do mês vale só para o período Mês.";bar.hidden=true;$("ritmoTxt").textContent="";$("selo").innerHTML="";$("proj").innerHTML="";

@@ -4,7 +4,7 @@ import { diasUteis, ehUtil } from "@/lib/metas";
 import { diasEntre, type Periodo } from "@/lib/periodo";
 import { resolverQuadros } from "@/lib/quadrosTv";
 import { contaNaQuantidade, contaNoFaturamento, listarResultados, REGRA_ETAPAS_DESDE } from "@/lib/resultados";
-import { inteiro, tomPorDiferenca, type Inscricao, type Kpi, type Pessoa, type VisaoGeralDados } from "./calc";
+import { inteiro, seloFalta, tomPorDiferenca, type Inscricao, type Kpi, type Pessoa, type VisaoGeralDados } from "./calc";
 
 // Tela fixa da TV com dados REAIS do mes atual. So leitura. Dado que o Cabueta nao mede nao entra na tela.
 type Perfil = { id: string; nome: string; funcao: string | null; ativo: boolean; foto_url: string | null };
@@ -32,7 +32,6 @@ const ddmm = (d: string) => d.slice(8, 10) + "/" + d.slice(5, 7);
 const util = ehUtil; // seg a sex, sem feriado nacional
 const sigla = (nome: string) => nome.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
 const horaBR = () => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
-const seloRitmo = (difPts: number) => (difPts >= 0 ? "no ritmo" : `${Math.round(-difPts)} pts abaixo`);
 
 // Periodo escolhido na tela (mes atual, semana atual, hoje ou datas livres). So no mes atual valem meta do mes, ritmo e projecao.
 export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<VisaoGeralDados> {
@@ -254,7 +253,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     const meta = metaDia * diasUteisMes * sdrs.length;
     if (!meta) return { valor: inteiro(v), sub: "sem SDR cadastrado", tom: "neutro" };
     const pct = (v / meta) * 100, dif = pct - ritmoPct;
-    return { valor: inteiro(v), sub: `de ${inteiro(meta)} · ${Math.round(pct)}% da meta`, tom: tomPorDiferenca(dif), selo: seloRitmo(dif), pct };
+    return { valor: inteiro(v), sub: `de ${inteiro(meta)} · ${Math.round(pct)}% da meta`, tom: tomPorDiferenca(dif), selo: seloFalta(v, meta, ritmoPct), pct };
   };
   const kpis: VisaoGeralDados["kpis"] = {
     semretorno: semRetorno === null ? { valor: null, sub: "não foi possível ler agora", tom: "neutro" }
