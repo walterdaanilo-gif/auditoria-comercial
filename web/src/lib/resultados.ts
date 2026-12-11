@@ -152,8 +152,8 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
   const brutos = (rCrm.error ? [] : rCrm.data ?? []) as Neg[];
   // ---- etapas de venda (desde 24/11): uma entrada por conversa e etapa (cartao que vai e volta nao conta de novo em 30 dias)
   type Entrada = { conversa_id: string; vendedor_id: string | null; etapa: EtapaVenda; em: string; dia: string; negocio?: Neg; movidoPor?: string;
-    // so "Inscrito no workshop": de quem e a inscricao (responsavel do cartao) e se repete a do mesmo responsavel + numero em ate 7 dias
-    responsavel?: string | null; repetida?: boolean };
+    // so "Inscrito no workshop": de quem e a inscricao (responsavel do cartao)
+    responsavel?: string | null };
   // quem moveu o cartao (crm_etapas.movido_por_*, gravado desde 02/12): pessoa pelo nome; automacao e integracao pelo tipo
   const nomeCrm = new Map<string, string>([
     ...((rUsu.error ? [] : rUsu.data ?? []) as { crm_user_id: string; nome: string }[]).map((u): [string, string] => [u.crm_user_id, u.nome]),
@@ -200,18 +200,13 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
   // nem pelo "vendedor do workshop" da configuracao. Desde 01/12 o cartao da Weevo e do responsavel, entao vale quem era o
   // responsavel na hora da inscricao (crm_etapas.vendedor_id); antes disso o historico guardava o dono do numero, e vale o
   // responsavel de agora (crm_conversas). Sem responsavel do time: nao vai para ninguem, mas continua no total.
-  // Mesmo responsavel + mesmo numero (outro cartao, outra instancia) em ate 7 dias = a mesma inscricao: so a primeira conta.
-  const ultimaInscricao = new Map<string, string>();
+  // Reinscricao num CARTAO NOVO (mesmo numero, mesmo responsavel) conta de novo, mesmo em ate 7 dias: a pessoa pode voltar ao
+  // workshop (gestao, 11/12/2026, para bater com o SSB; antes so a primeira contava). O mesmo cartao que vai e volta de coluna
+  // continua contando uma vez (JANELA_INSCRICAO, acima).
   for (const e of inscricoes) {
     const c = conv.get(e.conversa_id);
     e.responsavel = e.dia >= RESPONSAVEL_DESDE ? e.vendedor_id : c ? c.vendedor_id : e.vendedor_id;
-    const fone = chaveFone(c?.telefone ?? e.negocio?.telefone);
-    if (!fone) continue;
-    const k = `${e.responsavel ?? "-"}|${fone}`, u = ultimaInscricao.get(k);
-    if (u && distDias(u, e.dia) <= JANELA_INSCRICAO) { e.repetida = true; continue; }
-    ultimaInscricao.set(k, e.dia);
   }
-  const REPETIDA = "mesmo cliente e mesmo responsável já inscrito há 7 dias ou menos";
   const etapasDoChat = new Map<string, EtapaVenda[]>();
   for (const e of entradas) etapasDoChat.set(e.conversa_id, [...(etapasDoChat.get(e.conversa_id) ?? []), e.etapa]);
   // conversas que o Cabueta acompanha (tem linha em crm_conversas): so nelas existe historico de etapa. Negocio GANHO desde 24/11 cuja
@@ -228,10 +223,11 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
   const semHistorico = (v: CrmCruzado & { chat_id?: string | null; status?: string }) =>
     v.dia >= REGRA_ETAPAS_DESDE && !v.repetidaDe && v.status === "won" && !!v.chat_id && !rastreadas.has(v.chat_id) && !(etapasDoChat.get(v.chat_id)?.length);
 
-  // negocio aberto vazio (sem produto e sem valor) fica de fora, e a inscricao ligada a ele NAO conta nos indicadores
-  // (decisao da gestao, 07/12/2026)
+  // negocio aberto vazio (sem produto e sem valor) fica de fora, MENOS o que entrou em "Inscrito no workshop": essa inscricao
+  // conta como inscrito (cortesia, R$ 0), igual ao SSB (gestao, 11/12/2026; de 07/12 a 11/12 ela nao contava)
+  const inscricaoDoNegocio = (v: Neg) => entradaDoNegocio.get(v.deal_id)?.etapa === "inscrito_no_workshop";
   const negociosCrm = brutos
-    .filter((v) => v.status !== "open" || (Array.isArray(v.produtos) && v.produtos.length > 0) || (entradaDoNegocio.has(v.deal_id) && (v.valor_cents ?? 0) > 0))
+    .filter((v) => v.status !== "open" || (Array.isArray(v.produtos) && v.produtos.length > 0) || (entradaDoNegocio.has(v.deal_id) && ((v.valor_cents ?? 0) > 0 || inscricaoDoNegocio(v))))
     // negocio aberto nao tem dia de ganho: vale a data de venda do negocio, senao o dia em que o produto apareceu, senao a abertura
     .map((v) => {
       const e = entradaDoNegocio.get(v.deal_id);
@@ -261,7 +257,7 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
       vendedorId: daInscricao ? daInscricao.responsavel ?? null : (ALTOS.includes(v.tipo) ? closerDe(v.campos) : null) ?? v.vendedor_id ?? v.vendedorConversa ?? null,
       cliente: v.cliente?.trim() ?? "", empresa: typeof v.campos?.["nome-da-empresa"] === "string" ? v.campos["nome-da-empresa"] : "",
       produto: PRODUTOS.some(([k]) => k === v.tipo) ? v.tipo : "outro", forma: null, valor: v.valor_cents != null ? v.valor_cents / 100 : null,
-      valorIA: null, ajustada: false, excluida: false, duplicada: v.repetidaDe ? "produtos já contados em outro negócio do cliente" : fora ?? (daInscricao?.repetida ? REPETIDA : null), naoLancada: false, naConversa: !!v.vista,
+      valorIA: null, ajustada: false, excluida: false, duplicada: v.repetidaDe ? "produtos já contados em outro negócio do cliente" : fora, naoLancada: false, naConversa: !!v.vista,
       indicadoPor: indicadorDoCrm(v.campos), movidoPor: entradaDoNegocio.get(v.deal_id)?.movidoPor,
       ...(semHistorico(v) ? { naoAcompanhada: true } : {}),
       ...(etapa ? { etapa } : semHistorico(v) && !fora ? { etapa: v.tipo === "plataforma" ? "comprou_a_plataforma" : "venda_fechada" } : {}),
@@ -277,7 +273,7 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
       empresa: typeof n?.campos?.["nome-da-empresa"] === "string" ? n.campos["nome-da-empresa"] : "",
       produto: ETAPAS_VENDA[e.etapa] ?? (n ? tipoDoProduto(n.produto, n.valor_cents) : "outro"), forma: null,
       valor: reinscricao ? 0 : n?.valor_cents ? n.valor_cents / 100 : null, valorIA: null, ajustada: false, excluida: false,
-      duplicada: e.repetida ? REPETIDA : null, naoLancada: false, naConversa: false, ...(reinscricao ? { reinscricao: true } : {}),
+      duplicada: null, naoLancada: false, naConversa: false, ...(reinscricao ? { reinscricao: true } : {}),
       indicadoPor: indicadorDoCrm(n?.campos), etapa: e.etapa, movidoPor: e.movidoPor, fone: chaveFone(n?.telefone ?? c?.telefone),
     } as Resultado & { fone: string });
   }
@@ -492,7 +488,7 @@ export function produtosNovosCrm(lista: CrmCruzado[]): CrmCruzado[] {
   return out;
 }
 const JANELA = 30; // dias: a mesma venda repetida (no CRM ou na conversa)
-const JANELA_INSCRICAO = 7; // dias: a mesma inscricao no workshop (mesmo cartao, ou mesmo responsavel + mesmo numero); depois disso conta de novo
+const JANELA_INSCRICAO = 7; // dias: o MESMO CARTAO que volta a Inscrito no workshop conta uma vez; depois disso conta de novo (cartao novo conta sempre)
 const RESPONSAVEL_DESDE = "2026-12-01"; // desde este dia o historico de etapas da Weevo guarda o responsavel do cartao (antes, o dono do numero)
 const JANELA_CRM = 45; // dias: a venda da conversa que tambem esta no CRM
 const ALTOS = ["imersao", "plataforma", "incompany", "outro"];
