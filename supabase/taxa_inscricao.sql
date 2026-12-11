@@ -21,5 +21,7 @@ $$;
 revoke all on function public.pessoas_atendidas_sdr(date, date) from public, anon;
 grant execute on function public.pessoas_atendidas_sdr(date, date) to authenticated, service_role;
 
--- meta da taxa de inscricao (Configuracoes), em %: vazio = a TV mostra so a taxa, sem meta
-alter table public.audit_settings add column if not exists meta_sdr_taxa_inscricao numeric;
+-- meta da taxa de inscricao (Configuracoes), em % inteiro (integer: numeric volta como texto e a tela de Configuracoes recusava)
+-- vazio = a TV mostra so a taxa, sem meta. Weevo: 25% (11/12/2026), acima da media do Daniel desde a regra do CRM (~20%)
+alter table public.audit_settings add column if not exists meta_sdr_taxa_inscricao integer;
+alter table public.audit_settings alter column meta_sdr_taxa_inscricao type integer using round(meta_sdr_taxa_inscricao)::integer;
