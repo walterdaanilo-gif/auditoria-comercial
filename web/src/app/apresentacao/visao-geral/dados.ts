@@ -138,11 +138,15 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   }
   if (serie.length) serie[serie.length - 1].real = acc; // venda de fim de semana entra no ultimo ponto
   const metaMes = cfg.meta_fat_mes != null && Number(cfg.meta_fat_mes) > 0 ? Number(cfg.meta_fat_mes) : null;
-  let metaDia: VisaoGeralDados["fat"]["metaDia"] = null;
-  if (umDia && metaMes) {
-    const antes = (rMes?.linhas ?? []).filter((r) => contaNoFaturamento(r) && doTime(r) && r.data < hoje).reduce((t, v) => t + (v.valor ?? 0), 0);
+  // meta do dia (periodo de um dia) e "Precisa vender por dia util" (Mes atual): A MESMA CONTA, contando o dia de hoje
+  // (11/12/2026: antes o do mes dividia so pelos dias depois de hoje e dava outro valor). Fica fixa durante o dia.
+  let metaDia: VisaoGeralDados["fat"]["metaDia"] = null, metaHoje: VisaoGeralDados["fat"]["metaHoje"] = null;
+  if ((umDia || mensal) && metaMes) {
+    const doMes = mensal ? vendas : (rMes?.linhas ?? []).filter((r) => contaNoFaturamento(r) && doTime(r));
+    const antes = doMes.filter((r) => r.data < hoje).reduce((t, v) => t + (v.valor ?? 0), 0);
     const restam = diasUteis(hoje, fimDoMes);
-    metaDia = { valor: Math.max(metaMes - antes, 0) / restam, metaMes, antes, restam };
+    const info = { valor: Math.max(metaMes - antes, 0) / restam, metaMes, antes, restam, vendidoHoje: acc - antes };
+    if (umDia) metaDia = info; else metaHoje = info;
   }
 
   // ---- pessoas ----
@@ -353,7 +357,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     demo: false,
     atualizadoEm: horaBR(),
     periodo: { p: periodo.p, de: ini, ate: hoje, mensal, rotulo: periodo.rotulo, intervalo: mensal ? `01 a ${fim.slice(8)}/${fim.slice(5, 7)}` : ini === hoje ? ddmm(ini) : `${ddmm(ini)} a ${ddmm(hoje)}`, diaUtil, diasUteisMes },
-    fat: { real: acc, meta: mensal ? metaMes : metaDia && metaDia.valor > 0 ? metaDia.valor : null, metaDia, serie, datasUteis: diasEntre(ini, fim).filter(util).map(ddmm),
+    fat: { real: acc, meta: mensal ? metaMes : metaDia && metaDia.valor > 0 ? metaDia.valor : null, metaDia, metaHoje, serie, datasUteis: diasEntre(ini, fim).filter(util).map(ddmm),
       porProduto: ORDEM_PRODUTOS.map((produto) => {
         // quantidade: vendas + cortesias do workshop (R$ 0, desde 24/11); valor: so o que soma no faturamento
         const l = noTime.filter((v) => (v.produto ?? "outro") === produto);

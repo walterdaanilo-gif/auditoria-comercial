@@ -48,7 +48,8 @@ export type VisaoGeralDados = {
   // porProduto: o faturamento dividido pelos produtos (Plataforma primeiro), so os que venderam
   // vendas: as vendas daquele produto (clicar no produto na TV abre a lista), da maior para a menor
   // metaDia: so no periodo de um dia; meta = valor (o que falta do mes / dias uteis que faltam, contando o dia)
-  fat: { real: number; meta: number | null; metaDia?: { valor: number; metaMes: number; antes: number; restam: number } | null; serie: { du: number; real: number; data: string }[]; datasUteis: string[]; porProduto?: { produto: string; valor: number; n: number; vendas?: VendaProduto[] }[] };
+  // metaHoje: a mesma conta no Mes atual = "Precisa vender por dia util" (vendidoHoje = o que ja vendeu hoje)
+  fat: { real: number; meta: number | null; metaDia?: MetaDoDia | null; metaHoje?: MetaDoDia | null; serie: { du: number; real: number; data: string }[]; datasUteis: string[]; porProduto?: { produto: string; valor: number; n: number; vendas?: VendaProduto[] }[] };
   // conversao do workshop: vendas fechadas / quem veio ao workshop no periodo (desde 24/11: etapas "Venda fechada" e "Veio ao workshop"; antes, "Participou da experiencia")
   // contra as vendas do periodo por produto (Imersao, In-Company, Plataforma). null = sem etapa lida
   conversao?: { presentes: number; total: number; produtos: { produto: string; vendas: number }[] } | null;
@@ -60,6 +61,7 @@ export type VisaoGeralDados = {
 };
 // Quadro pequeno: um numero grande com legenda. valor null = sem dado (a tela escreve "sem dado ainda")
 // inscricoes: so o quadro Inscricoes do time (clicar abre todas, com quem inscreveu e de onde veio)
+export type MetaDoDia = { valor: number; metaMes: number; antes: number; restam: number; vendidoHoje: number };
 export type Kpi = { valor: string | null; sub: string; tom: Tom; selo?: string; pct?: number | null; lista?: LeadSemRetorno[]; funil?: EtapaFunil[];
   inscricoes?: { cliente: string; data: string; detalhe: string; em: string }[] };
 // Uma etapa do funil da Conversao total: n = cartoes/pessoas no periodo (null = sem dado ainda); obs = de onde vem
