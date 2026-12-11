@@ -93,6 +93,16 @@ export function tomPorDiferenca(difPts: number | null): Tom {
   return difPts >= 0 ? "ok" : difPts >= -10 ? "warn" : "bad";
 }
 
+// Selo do ritmo em quantidade (antes era "X pts abaixo", que ninguem entendia): compara o feito com o esperado ate hoje,
+// esperado = meta x dias uteis passados / dias uteis do mes. Ex.: meta 550, dia util 9 de 22 -> esperado 225; feito 198 -> "faltam 27 p/ o ritmo"
+export function seloFalta(v: number, meta: number, ritmoPct: number, dinheiro = false): string {
+  const d = v - (meta * ritmoPct) / 100;
+  const f = (n: number) => (dinheiro ? `R$ ${inteiro(n)}` : inteiro(n));
+  if (d < -1e-6) return `faltam ${f(Math.max(1, Math.ceil(-d - 1e-6)))} p/ o ritmo`;
+  const a = Math.floor(d + 1e-6);
+  return a >= 1 ? `+${f(a)} à frente` : "no ritmo";
+}
+
 export function calcularRitmo(real: number, meta: number | null, diaUtil: number, diasUteisMes: number): Ritmo {
   const passados = Math.max(diaUtil, 1);
   const ritmoPct = (passados / diasUteisMes) * 100;
@@ -101,10 +111,7 @@ export function calcularRitmo(real: number, meta: number | null, diaUtil: number
   const restantes = diasUteisMes - passados;
   const projecao = (real / passados) * diasUteisMes;
   let selo: Ritmo["selo"] = null;
-  if (difPts !== null) {
-    const r = Math.round(Math.abs(difPts));
-    selo = { texto: difPts >= 0 ? (r === 0 ? "no ritmo" : `${r} pts acima do ritmo`) : `${r} pts abaixo do ritmo`, tom: tomPorDiferenca(difPts) };
-  }
+  if (difPts !== null && meta) selo = { texto: seloFalta(real, meta, ritmoPct, true), tom: tomPorDiferenca(difPts) };
   return {
     ritmoPct, pctMeta, difPts, selo, projecao,
     projecaoPct: meta && meta > 0 ? (projecao / meta) * 100 : null,

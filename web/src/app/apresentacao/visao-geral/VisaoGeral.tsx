@@ -6,7 +6,7 @@ import PeriodoSeletor from "./PeriodoSeletor";
 import AtualizaSozinha from "./AtualizaSozinha";
 import BotaoAtualizarCrm from "./BotaoAtualizarCrm";
 import { CATALOGO, temItem, tituloDe, type QuadroCfg } from "@/lib/quadrosTv";
-import { calcularRitmo, eixoY, inteiro, moeda, tomPorDiferenca, type Kpi, type LeadSemRetorno, type Pessoa, type Tom, type VisaoGeralDados } from "./calc";
+import { calcularRitmo, eixoY, seloFalta, inteiro, moeda, tomPorDiferenca, type Kpi, type LeadSemRetorno, type Pessoa, type Tom, type VisaoGeralDados } from "./calc";
 
 // Tela fixa da TV do comercial (sem rodizio), fundo claro, 1920x1080 escalada para qualquer TV.
 // So mostra o que o Cabueta mede. Cores de texto com contraste minimo de 4,5:1 sobre o branco.
@@ -48,7 +48,6 @@ const Barra = ({ pct, tom }: { pct: number; tom: Tom }) => (
     <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, Math.max(0, pct))}%`, borderRadius: 6, background: TOM[tom].barra }} />
   </div>
 );
-const seloRitmo = (difPts: number): string => (difPts >= 0 ? "no ritmo" : `${Math.round(-difPts)} pts abaixo`);
 
 // Tela cheia: o botao vira "Sair da tela cheia" quando ela esta ligada (o Esc do navegador tambem sai)
 function BotaoTelaCheia() {
@@ -355,7 +354,7 @@ function MetaBarra({ rotulo, extra, v, meta, ritmoPct, compacto = false, bloco =
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: compacto ? 3 : 6 }}>
       {titulo}
-      <div className="row nw" style={{ alignItems: "baseline", gap: 8 }}><span className="vl" style={{ fontSize: compacto ? 32 : 40 }}>{inteiro(v)}</span><span className="mu" style={{ fontSize: compacto ? 19 : 22, fontWeight: 600 }}>/ {inteiro(meta)}</span><div style={{ flex: 1 }} /><Selo tom={tom}>{seloRitmo(dif)}</Selo></div>
+      <div className="row nw" style={{ alignItems: "baseline", gap: 8 }}><span className="vl" style={{ fontSize: compacto ? 32 : 40 }}>{inteiro(v)}</span><span className="mu" style={{ fontSize: compacto ? 19 : 22, fontWeight: 600 }}>/ {inteiro(meta)}</span><div style={{ flex: 1 }} /><Selo tom={tom}>{seloFalta(v, meta, ritmoPct)}</Selo></div>
       <Barra pct={pct} tom={tom} />
     </div>
   );
