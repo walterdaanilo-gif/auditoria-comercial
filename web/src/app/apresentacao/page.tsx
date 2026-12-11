@@ -10,7 +10,7 @@ import { Tela, type DadosTela, type Linha, type Vendas, type WorkshopPor } from 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Apresentação · Cabueta do Elon Musk" };
 
-export default async function Apresentacao({ searchParams: spP }: { searchParams: Promise<{ p?: string; de?: string; ate?: string; demo?: string }> }) {
+export default async function Apresentacao({ searchParams: spP }: { searchParams: Promise<{ p?: string; de?: string; ate?: string; pp?: string; pde?: string; pate?: string; demo?: string }> }) {
   const sp = await spP;
   // so a empresa aberta (Weevo ou Carbone): time, metas, numeros e vendas dela
   const { atual } = await empresas(await exigirPerfil());
@@ -20,7 +20,16 @@ export default async function Apresentacao({ searchParams: spP }: { searchParams
   // ?demo=1 mostra numeros ficticios. Se a busca falhar, cai na apresentacao antiga abaixo.
   if (atual?.slug === "weevo") {
     if (sp.demo === "1") return <VisaoGeral dados={visaoGeralDemo} />;
-    try { return <VisaoGeral dados={await montarVisaoGeral(org, lerPeriodo(sp, "mes"))} />; } catch { /* segue para a apresentacao antiga */ }
+    try {
+      // bloco "Por pessoa" com periodo proprio (?pp=, ?pde=&pate=; 11/12/2026): monta os numeros das pessoas nesse periodo
+      // e o resto da tela no periodo de cima
+      const proprio = !!sp.pp || !!(sp.pde && sp.pate);
+      const [d, dp] = await Promise.all([
+        montarVisaoGeral(org, lerPeriodo(sp, "mes")),
+        proprio ? montarVisaoGeral(org, lerPeriodo({ p: sp.pp, de: sp.pde, ate: sp.pate }, "mes")) : Promise.resolve(null),
+      ]);
+      return <VisaoGeral dados={dp ? { ...d, pessoas: dp.pessoas, conversao: dp.conversao, pessoasPeriodo: dp.periodo } : d} />;
+    } catch { /* segue para a apresentacao antiga */ }
   }
   const periodo = lerPeriodo(sp, "semana");
   const { de, ate } = periodo;

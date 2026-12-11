@@ -39,12 +39,14 @@ export type Inscricao = { cliente: string; data: string; origem: "conversa" | "c
 export type VendaProduto = { cliente: string; empresa: string; vendedor: string | null; data: string; valor: number; cortesia?: boolean; em?: string };
 
 // Tela fixa da TV (Visao geral). O que o Cabueta nao mede nao entra aqui.
+export type PeriodoTela = { p: string; de: string; ate: string; mensal: boolean; rotulo: string; intervalo: string; diaUtil: number; diasUteisMes: number };
 export type VisaoGeralDados = {
   demo: boolean;
   atualizadoEm: string;
   // mensal = periodo "Mes atual": so nele valem a meta de faturamento do mes, o ritmo e a projecao.
   // Nos outros periodos diasUteisMes = diaUtil (periodo todo ja decorrido) e as metas diarias valem x dias uteis do periodo.
-  periodo: { p: string; de: string; ate: string; mensal: boolean; rotulo: string; intervalo: string; diaUtil: number; diasUteisMes: number };
+  periodo: PeriodoTela;
+  pessoasPeriodo?: PeriodoTela | null; // periodo proprio do bloco "Por pessoa" (sem ele, o bloco segue o periodo de cima)
   // porProduto: o faturamento dividido pelos produtos (Plataforma primeiro), so os que venderam
   // vendas: as vendas daquele produto (clicar no produto na TV abre a lista), da maior para a menor
   // metaDia: so no periodo de um dia; meta = valor (o que falta do mes / dias uteis que faltam, contando o dia)

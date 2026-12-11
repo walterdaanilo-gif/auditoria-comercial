@@ -77,7 +77,7 @@ function Cabecalho({ d, tema, trocarTema }: { d: VisaoGeralDados; tema: Tema; tr
       <BotaoTelaCheia />
       {d.demo && <span className="st nw" style={{ background: TOM.neutro.bg, color: TOM.neutro.c }}>EXEMPLO · NÚMEROS FICTÍCIOS</span>}
       {(() => {
-        const detalhe = d.periodo.mensal ? `${d.periodo.intervalo} · dia útil ${d.periodo.diaUtil} de ${d.periodo.diasUteisMes}` : `${d.periodo.intervalo} · ${d.periodo.diaUtil} dia${d.periodo.diaUtil === 1 ? "" : "s"} útil${d.periodo.diaUtil === 1 ? "" : "eis"}`;
+        const detalhe = detalheDe(d.periodo);
         return d.demo ? (
           <div className="row cd" style={{ borderRadius: 999, padding: "10px 24px", gap: 14 }}>
             <span className="lb nw" style={{ fontSize: 15 }}>Período</span>
@@ -727,11 +727,19 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
     </div>
   );
 }
+// texto ao lado do periodo: "01 a 31/12 · dia util 9 de 22" (Mes atual) ou "11/12 · 1 dia util"
+function detalheDe(pe: VisaoGeralDados["periodo"]): string {
+  return pe.mensal ? `${pe.intervalo} · dia útil ${pe.diaUtil} de ${pe.diasUteisMes}` : `${pe.intervalo} · ${pe.diaUtil} dia${pe.diaUtil === 1 ? "" : "s"} útil${pe.diaUtil === 1 ? "" : "eis"}`;
+}
 function PorPessoa({ d, q }: { d: VisaoGeralDados; q: QuadroCfg }) {
-  const ritmoPct = (Math.max(d.periodo.diaUtil, 1) / d.periodo.diasUteisMes) * 100;
+  const per = d.pessoasPeriodo ?? d.periodo; // periodo proprio do bloco, ou o de cima
+  const ritmoPct = (Math.max(per.diaUtil, 1) / per.diasUteisMes) * 100;
   return (
     <div className="cd" style={{ padding: "16px 24px 20px", display: "flex", flexDirection: "column", gap: 8 }}>
-      <div className="row" style={{ gap: 16 }}><span className="lb nw" style={{ fontSize: 18 }}>{tituloDe(q)}</span><span className="mu nw">real / meta do período</span></div>
+      <div className="row" style={{ gap: 16, minHeight: 30 }}><span className="lb nw" style={{ fontSize: 18 }}>{tituloDe(q)}</span><span className="mu nw">real / meta do período</span>
+        <div style={{ flex: 1 }} />
+        {!d.demo && <PeriodoSeletor chave="p" compacto seguir={!d.pessoasPeriodo} p={per.p} de={per.de} ate={per.ate} detalhe={detalheDe(per)} />}
+      </div>
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(d.pessoas.length, 1)},minmax(0,1fr))`, gridTemplateRows: "minmax(0,1fr)", columnGap: 14, flex: 1, minHeight: 0 }}>
         {d.pessoas.map((p) => <Cartao key={p.id} p={p} ritmoPct={ritmoPct} q={q} conv={d.conversao ?? null} largo={d.pessoas.length <= 3} />)}
         {!d.pessoas.length && <span className="mu" style={{ gridColumn: "1 / -1" }}>Nenhum vendedor com WhatsApp cadastrado em Usuários.</span>}
