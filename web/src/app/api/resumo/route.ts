@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
           sdr2: p.sdr2 ? { presenca: { v: p.sdr2.presenca.v, meta: p.sdr2.presenca.meta }, agendadas: { v: p.sdr2.agendadas.v, meta: p.sdr2.agendadas.meta }, realizadas: { v: p.sdr2.realizadas.v, meta: p.sdr2.realizadas.meta } } : null,
           followups: p.followups?.qtd ?? null, vendasValor: p.vendasValor, vendasN: p.vendasN })),
       },
-      mes: { real: mes.fat.real, meta: mes.fat.meta, pct: r.pctMeta, ritmoPct: r.ritmoPct, projecao: r.projecao, precisaPorDia: r.precisaPorDia, diaUtil: mes.periodo.diaUtil, diasUteis: mes.periodo.diasUteisMes,
+      mes: { real: mes.fat.real, meta: mes.fat.meta, pct: r.pctMeta, ritmoPct: r.ritmoPct, projecao: r.projecao, precisaPorDia: mes.fat.metaHoje ? (mes.fat.metaHoje.valor > 0 ? mes.fat.metaHoje.valor : null) : r.precisaPorDia, diaUtil: mes.periodo.diaUtil, diasUteis: mes.periodo.diasUteisMes,
         produtos: (mes.fat.porProduto ?? []).map((p) => ({ produto: p.produto, n: p.n, valor: p.valor })) },
     });
   } catch (e) {
