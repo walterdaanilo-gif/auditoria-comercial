@@ -252,12 +252,16 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
     const etapa = ets.length ? (ets.includes("venda_fechada") ? "venda_fechada" : ets[0]) : undefined;
     const entrada = etapa === "inscrito_no_workshop" ? entradaDoNegocio.get(v.deal_id.split("#")[0]) : undefined;
     const daInscricao = entrada?.etapa === "inscrito_no_workshop" ? entrada : undefined;
+    // cartao novo em Inscrito no workshop de quem ja pagou o produto em outro negocio (ex.: Joao Paulo, Mariana Ribeiro em 08/12):
+    // conta como inscricao de R$ 0, igual ao SSB; o valor ja contou no primeiro negocio (gestao, 11/12/2026)
+    const reinscricao = !!daInscricao && !!v.repetidaDe;
     linhas.push({
       chave: `c:${v.deal_id}`, origem: "crm", id: null, auditoriaId: null, data: v.dia,
       vendedorId: daInscricao ? daInscricao.responsavel ?? null : (ALTOS.includes(v.tipo) ? closerDe(v.campos) : null) ?? v.vendedor_id ?? v.vendedorConversa ?? null,
       cliente: v.cliente?.trim() ?? "", empresa: typeof v.campos?.["nome-da-empresa"] === "string" ? v.campos["nome-da-empresa"] : "",
-      produto: PRODUTOS.some(([k]) => k === v.tipo) ? v.tipo : "outro", forma: null, valor: v.valor_cents != null ? v.valor_cents / 100 : null,
-      valorIA: null, ajustada: false, excluida: false, duplicada: v.repetidaDe ? "produtos já contados em outro negócio do cliente" : fora, naoLancada: false, naConversa: !!v.vista,
+      produto: reinscricao ? "workshop" : PRODUTOS.some(([k]) => k === v.tipo) ? v.tipo : "outro", forma: null,
+      valor: reinscricao ? 0 : v.valor_cents != null ? v.valor_cents / 100 : null, ...(reinscricao ? { reinscricao: true } : {}),
+      valorIA: null, ajustada: false, excluida: false, duplicada: reinscricao ? null : v.repetidaDe ? "produtos já contados em outro negócio do cliente" : fora, naoLancada: false, naConversa: !!v.vista,
       indicadoPor: indicadorDoCrm(v.campos), movidoPor: entradaDoNegocio.get(v.deal_id)?.movidoPor,
       ...(semHistorico(v) ? { naoAcompanhada: true } : {}),
       ...(etapa ? { etapa } : semHistorico(v) && !fora ? { etapa: v.tipo === "plataforma" ? "comprou_a_plataforma" : "venda_fechada" } : {}),
