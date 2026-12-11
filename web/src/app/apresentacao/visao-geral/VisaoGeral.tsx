@@ -271,6 +271,7 @@ function Faturamento({ d, q }: { d: VisaoGeralDados; q: QuadroCfg }) {
   const destaque: CSSProperties = { ...caixa, background: "linear-gradient(120deg,#1b9e88,#14806e)", padding: compacto ? "5px 20px 7px" : "8px 22px 10px", gap: 0 };
   const md = fat.metaDia ?? null; // periodo de um dia: meta do dia
   const faltaHoje = md ? Math.max(md.valor - fat.real, 0) : 0;
+  const mh = fat.metaHoje ?? null; // Mes atual: precisa vender por dia util = a meta de hoje (mesma conta da meta do dia)
   const [aberto, setAberto] = useState<string | null>(null);
   const produtoAberto = fat.porProduto?.find((x) => x.produto === aberto) ?? null;
   return (
@@ -321,8 +322,8 @@ function Faturamento({ d, q }: { d: VisaoGeralDados; q: QuadroCfg }) {
           {fat.meta && comPrecisa && !md && (
             <div style={destaque}>
               <span className="lb nw" style={{ fontSize: compacto ? 16 : 18, color: "#e3f4f0" }}>Precisa vender por dia útil</span>
-              <span className="vl nw" style={{ fontSize: compacto ? 40 : 50, lineHeight: 1.1, color: "#fff" }}>{r.precisaPorDia !== null ? moeda(r.precisaPorDia) : r.faltam === 0 ? "meta batida" : "—"}</span>
-              <span className="nw" style={{ fontSize: 15, color: "#e3f4f0", overflow: "hidden", textOverflow: "ellipsis" }}>{r.precisaPorDia !== null ? `nos ${periodo.diasUteisMes - Math.max(periodo.diaUtil, 1)} dias úteis restantes · ` : ""}média até hoje {moeda(r.mediaAteHoje)}</span>
+              <span className="vl nw" style={{ fontSize: compacto ? 40 : 50, lineHeight: 1.1, color: "#fff" }}>{mh ? (mh.valor > 0 ? moeda(mh.valor) : "meta batida") : r.precisaPorDia !== null ? moeda(r.precisaPorDia) : r.faltam === 0 ? "meta batida" : "—"}</span>
+              <span className="nw" style={{ fontSize: 15, color: "#e3f4f0", overflow: "hidden", textOverflow: "ellipsis" }}>{mh ? (mh.valor > 0 ? `vendido hoje ${moeda(mh.vendidoHoje)} · ${mh.restam} dia${mh.restam === 1 ? " útil" : "s úteis"} contando hoje` : `${moeda(mh.antes)} de ${moeda(mh.metaMes)}`) : `média até hoje ${moeda(r.mediaAteHoje)}`}</span>
             </div>
           )}
           {md && md.valor > 0 && comPrecisa && (

@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
       ok: true,
       atualizadoEm: d.atualizadoEm,
       periodo: { p: d.periodo.p, rotulo: d.periodo.rotulo, intervalo: d.periodo.intervalo, mensal: d.periodo.mensal, diaUtil: d.periodo.diaUtil, diasUteisMes: d.periodo.diasUteisMes },
-      fat: { real: d.fat.real, meta: d.fat.meta, pct: r.pctMeta, ritmoPct: r.ritmoPct, projecao: r.projecao, precisaPorDia: r.precisaPorDia, serie: d.fat.serie,
+      fat: { real: d.fat.real, meta: d.fat.meta, pct: r.pctMeta, ritmoPct: r.ritmoPct, projecao: r.projecao, precisaPorDia: d.fat.metaHoje ? (d.fat.metaHoje.valor > 0 ? d.fat.metaHoje.valor : null) : r.precisaPorDia, serie: d.fat.serie,
         produtos: (d.fat.porProduto ?? []).map((x) => ({ produto: x.produto, n: x.n, valor: x.valor })) },
       conversao: d.conversao ?? null,
       pessoas: d.pessoas.map((x) => ({ nome: x.nome.split(/\s+/)[0], tipo: x.tipo, conversas: x.conversas, marcacoes: x.marcacoes, vendasValor: x.vendasValor, vendasN: x.vendasN })),
