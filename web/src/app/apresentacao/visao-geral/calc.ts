@@ -47,7 +47,8 @@ export type VisaoGeralDados = {
   periodo: { p: string; de: string; ate: string; mensal: boolean; rotulo: string; intervalo: string; diaUtil: number; diasUteisMes: number };
   // porProduto: o faturamento dividido pelos produtos (Plataforma primeiro), so os que venderam
   // vendas: as vendas daquele produto (clicar no produto na TV abre a lista), da maior para a menor
-  fat: { real: number; meta: number | null; serie: { du: number; real: number; data: string }[]; datasUteis: string[]; porProduto?: { produto: string; valor: number; n: number; vendas?: VendaProduto[] }[] };
+  // metaDia: so no periodo de um dia; meta = valor (o que falta do mes / dias uteis que faltam, contando o dia)
+  fat: { real: number; meta: number | null; metaDia?: { valor: number; metaMes: number; antes: number; restam: number } | null; serie: { du: number; real: number; data: string }[]; datasUteis: string[]; porProduto?: { produto: string; valor: number; n: number; vendas?: VendaProduto[] }[] };
   // conversao do workshop: vendas fechadas / quem veio ao workshop no periodo (desde 24/11: etapas "Venda fechada" e "Veio ao workshop"; antes, "Participou da experiencia")
   // contra as vendas do periodo por produto (Imersao, In-Company, Plataforma). null = sem etapa lida
   conversao?: { presentes: number; total: number; produtos: { produto: string; vendas: number }[] } | null;
@@ -98,9 +99,10 @@ export function tomPorDiferenca(difPts: number | null): Tom {
 export function seloFalta(v: number, meta: number, ritmoPct: number, dinheiro = false): string {
   const d = v - (meta * ritmoPct) / 100;
   const f = (n: number) => (dinheiro ? `R$ ${inteiro(n)}` : inteiro(n));
-  if (d < -1e-6) return `faltam ${f(Math.max(1, Math.ceil(-d - 1e-6)))} p/ o ritmo`;
+  const fim = ritmoPct >= 99.999; // periodo todo decorrido (Hoje, semana, ultimo dia do mes): o esperado ja e a meta inteira
+  if (d < -1e-6) return `faltam ${f(Math.max(1, Math.ceil(-d - 1e-6)))} p/ ${fim ? "a meta" : "o ritmo"}`;
   const a = Math.floor(d + 1e-6);
-  return a >= 1 ? `+${f(a)} à frente` : "no ritmo";
+  return fim ? (a >= 1 ? `meta batida · +${f(a)}` : "meta batida") : a >= 1 ? `+${f(a)} à frente` : "no ritmo";
 }
 
 export function calcularRitmo(real: number, meta: number | null, diaUtil: number, diasUteisMes: number): Ritmo {

@@ -267,6 +267,10 @@ function Faturamento({ d, q }: { d: VisaoGeralDados; q: QuadroCfg }) {
   const r = calcularRitmo(fat.real, fat.meta, periodo.diaUtil, periodo.diasUteisMes);
   const compacto = !!fat.porProduto?.length; // com a faixa de produtos, o resto encolhe para caber na mesma altura
   const caixa: CSSProperties = { display: "flex", flexDirection: "column", gap: compacto ? 0 : 4, background: "var(--vg-dentro)", borderRadius: 14, padding: compacto ? "8px 18px" : "12px 20px", minWidth: 0 };
+  // destaque (11/12/2026, pedido da gestao): o quanto precisa vender por dia util fica em evidencia, em verde cheio
+  const destaque: CSSProperties = { ...caixa, background: "linear-gradient(120deg,#1b9e88,#14806e)", padding: compacto ? "5px 20px 7px" : "8px 22px 10px", gap: 0 };
+  const md = fat.metaDia ?? null; // periodo de um dia: meta do dia
+  const faltaHoje = md ? Math.max(md.valor - fat.real, 0) : 0;
   const [aberto, setAberto] = useState<string | null>(null);
   const produtoAberto = fat.porProduto?.find((x) => x.produto === aberto) ?? null;
   return (
@@ -277,22 +281,22 @@ function Faturamento({ d, q }: { d: VisaoGeralDados; q: QuadroCfg }) {
         <span className="vl nw" style={{ fontSize: fat.porProduto?.length ? 72 : 108 }}>{moeda(fat.real)}</span>
         {fat.meta ? (
           <>
-            <span className="nw" style={{ fontSize: 28, color: C.mute, fontWeight: 500 }}>de <b style={{ color: C.texto }}>{moeda(fat.meta)}</b> · <b style={{ color: C.label, fontSize: 34 }}>{Math.round(r.pctMeta ?? 0)}%</b></span>
+            <span className="nw" style={{ fontSize: 28, color: C.mute, fontWeight: 500 }}>{md ? "meta do dia " : "de "}<b style={{ color: C.texto }}>{moeda(fat.meta)}</b> · <b style={{ color: C.label, fontSize: 34 }}>{Math.round(r.pctMeta ?? 0)}%</b></span>
             <div style={{ position: "relative", paddingBottom: 26, marginTop: 4 }}>
               <div style={{ position: "relative", height: 34, background: C.trilho, borderRadius: 17 }}>
                 <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.min(100, r.pctMeta ?? 0)}%`, borderRadius: 17, background: "linear-gradient(90deg,#1b9e88,#4cc5b0)" }} />
-                <div style={{ position: "absolute", left: `${r.ritmoPct}%`, top: -22, bottom: -6, width: 4, background: C.texto, borderRadius: 2 }} />
+                {!md && <div style={{ position: "absolute", left: `${r.ritmoPct}%`, top: -22, bottom: -6, width: 4, background: C.texto, borderRadius: 2 }} />}
               </div>
-              <span className="mu" style={{ position: "absolute", left: `calc(${r.ritmoPct}% - 70px)`, bottom: 0, width: 140, textAlign: "center", fontSize: 17 }}>ritmo {Math.round(r.ritmoPct)}%</span>
+              {!md && <span className="mu" style={{ position: "absolute", left: `calc(${r.ritmoPct}% - 70px)`, bottom: 0, width: 140, textAlign: "center", fontSize: 17 }}>ritmo {Math.round(r.ritmoPct)}%</span>}
             </div>
           </>
         ) : (
           <>
-            <span className="mu nw" style={{ fontSize: 22 }}>{periodo.mensal ? "Meta do mês não cadastrada" : "A meta de faturamento do mês vale só para o período \"Mês atual\""}</span>
+            <span className="mu nw" style={{ fontSize: 22 }}>{periodo.mensal ? "Meta do mês não cadastrada" : md ? <>Meta do mês <b style={{ color: TOM.ok.c }}>já batida</b>: {moeda(md.antes)} de {moeda(md.metaMes)}</> : "A meta de faturamento vale nos períodos \"Mês atual\" e \"Hoje\""}</span>
             {/* barra de progresso vazia: so enche quando ha meta do mes (Mes atual) */}
             <div style={{ paddingBottom: 26, marginTop: 4 }}>
               <div role="progressbar" aria-label="Progresso do faturamento contra a meta" aria-valuetext="sem meta cadastrada" style={{ height: 34, borderRadius: 17, border: "2px dashed var(--vg-tracejado)", background: C.trilho, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <span className="mu nw" style={{ fontSize: 17 }}>{periodo.mensal ? "Cadastre a meta em Configurações → Apresentação (TV) para ver o progresso" : "Troque para \"Mês atual\" para ver o progresso da meta"}</span>
+                <span className="mu nw" style={{ fontSize: 17 }}>{periodo.mensal || md ? "Cadastre a meta em Configurações → Apresentação (TV) para ver o progresso" : "Troque para \"Mês atual\" ou \"Hoje\" para ver o progresso da meta"}</span>
               </div>
             </div>
           </>
@@ -313,12 +317,19 @@ function Faturamento({ d, q }: { d: VisaoGeralDados; q: QuadroCfg }) {
         )}
         {produtoAberto && <VendasDoProduto p={produtoAberto} fechar={() => setAberto(null)} />}
         <div style={{ flex: 1 }} />
-        <div style={{ display: "grid", gridTemplateColumns: fat.meta && comPrecisa && comProjecao ? "repeat(2,minmax(0,1fr))" : "1fr", gap: 14 }}>
-          {fat.meta && comPrecisa && (
-            <div style={caixa}>
-              <span className="lb nw" style={{ fontSize: 15, color: C.mute }}>Precisa por dia útil</span>
-              <span className="vl nw" style={{ fontSize: compacto ? 32 : 40, color: r.precisaPorDia === null && r.faltam === 0 ? TOM.ok.c : C.texto }}>{r.precisaPorDia !== null ? moeda(r.precisaPorDia) : r.faltam === 0 ? "meta batida" : "—"}</span>
-              <span className="mu nw" style={{ fontSize: 17 }}>média até hoje {moeda(r.mediaAteHoje)}</span>
+        <div style={{ display: "grid", gridTemplateColumns: fat.meta && comPrecisa && comProjecao ? "minmax(0,1.45fr) minmax(0,1fr)" : "1fr", gap: 14, alignItems: "stretch" }}>
+          {fat.meta && comPrecisa && !md && (
+            <div style={destaque}>
+              <span className="lb nw" style={{ fontSize: compacto ? 16 : 18, color: "#e3f4f0" }}>Precisa vender por dia útil</span>
+              <span className="vl nw" style={{ fontSize: compacto ? 40 : 50, lineHeight: 1.1, color: "#fff" }}>{r.precisaPorDia !== null ? moeda(r.precisaPorDia) : r.faltam === 0 ? "meta batida" : "—"}</span>
+              <span className="nw" style={{ fontSize: 15, color: "#e3f4f0", overflow: "hidden", textOverflow: "ellipsis" }}>{r.precisaPorDia !== null ? `nos ${periodo.diasUteisMes - Math.max(periodo.diaUtil, 1)} dias úteis restantes · ` : ""}média até hoje {moeda(r.mediaAteHoje)}</span>
+            </div>
+          )}
+          {md && md.valor > 0 && comPrecisa && (
+            <div style={destaque}>
+              <span className="lb nw" style={{ fontSize: compacto ? 16 : 18, color: "#e3f4f0" }}>{faltaHoje > 0 ? "Falta vender hoje" : "Meta do dia"}</span>
+              <span className="vl nw" style={{ fontSize: compacto ? 40 : 50, lineHeight: 1.1, color: "#fff" }}>{faltaHoje > 0 ? moeda(faltaHoje) : "batida!"}</span>
+              <span className="nw" style={{ fontSize: 15, color: "#e3f4f0", overflow: "hidden", textOverflow: "ellipsis" }}>meta do dia = falta no mês {moeda(md.metaMes - md.antes)} ÷ {md.restam} dia{md.restam === 1 ? "" : "s"} úte{md.restam === 1 ? "l" : "is"}</span>
             </div>
           )}
           {comProjecao && <div style={caixa}>
