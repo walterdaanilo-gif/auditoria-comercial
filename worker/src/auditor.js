@@ -455,7 +455,7 @@ async function historicoDaLigacao(db, c, quandoLig, dias) {
 // (tick rapido), logo depois da transcricao, e varias por vez: o time sobe muitas gravacoes de uma vez e, na rodada de
 // 5 min, elas ficavam no fim da fila, uma por uma, depois de todas as conversas (pedido da gestao, 10/12/2026).
 // Auditada como as conversas (pedido da gestao, 10/12/2026): mesma rubrica da funcao, vendedor e lead no cabecalho, dia e hora
-// da ligacao (para "amanha", "quinta as 15h"), historico das mensagens com o lead, correcao do dia da semana, remarcacao e
+// da ligacao (para "amanha", "quinta as 15h"), historico das mensagens com o lead, remarcacao e
 // reuniao confirmada na ligacao vai para a agenda (Weevo). Os avisos de venda e marcacao no WhatsApp continuam so pelas
 // conversas, para nao avisar duas vezes a mesma venda.
 export async function auditarLigacoes(db, { fetchImpl = fetch, agendaFetch = fetch, envio, ate = null, estado = {}, paralelo = 3 } = {}) {
@@ -485,8 +485,8 @@ export async function auditarLigacoes(db, { fetchImpl = fetch, agendaFetch = fet
       const cab = `LIGAÇÃO TELEFÔNICA ${quando(quandoLig)}${dur}. O texto é a transcrição automática do áudio da ligação, sem separar quem fala: identifique pelo contexto o que é do vendedor e o que é do cliente.\n\n`;
       const corpo = `TRANSCRIÇÃO DA LIGAÇÃO (avalie esta):\n${cortar(l.transcricao)}`;
       let a = await auditarTexto(R, l.vendedor_id, quem + cab + (hist ? `${hist}\n\n${corpo}` : corpo), {}, fetchImpl);
-      const comoMsg = [{ remetente: "vendedor", texto: l.transcricao, enviada_em: quandoLig }];
-      if (a.reuniao) a = { ...a, reuniao: corrigirDiaDaSemana(a.reuniao, comoMsg) };
+      // sem a correcao do dia da semana das conversas: a transcricao e um bloco so, sem a ordem das falas, e qualquer dia
+      // citado de passagem ("gostou do evento no domingo?") puxava a reuniao para o dia errado (10/12/2026)
       if (c && R.padrao && !a.remarcacao && (a.reuniao || a.tipo_agendamento === "imersao")) {
         if (await reuniaoAnterior(db, c, R, { inicio: a.reuniao?.data && a.reuniao?.hora ? `${a.reuniao.data}T${a.reuniao.hora}:00-03:00` : null })) a = { ...a, ...marcacao({ ...a, remarcacao: true, agendou: a.agendou, tipo_agendamento: a.tipo_agendamento }, "sdr"), reuniao: a.reuniao ? { ...a.reuniao, remarcacao: true } : a.reuniao };
       }
