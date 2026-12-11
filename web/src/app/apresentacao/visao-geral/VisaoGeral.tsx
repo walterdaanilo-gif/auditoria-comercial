@@ -371,6 +371,26 @@ function MetaBarra({ rotulo, extra, v, meta, ritmoPct, compacto = false, bloco =
     </div>
   );
 }
+// Taxa de inscricao do SDR 1 (11/12/2026, no lugar das conversas trocadas): inscricoes / pessoas diferentes atendidas no periodo.
+// Meta em % (nao tem ritmo: e uma taxa). Selo em quantidade: quantas inscricoes faltam para a taxa chegar na meta com as mesmas pessoas
+function TaxaBarra({ t, compacto }: { t: NonNullable<Pessoa["taxa"]>; compacto: boolean }) {
+  const taxa = t.pessoas > 0 ? (t.inscricoes / t.pessoas) * 100 : 0;
+  const fmt = (x: number) => `${x < 10 && Math.round(x) !== x ? (Math.round(x * 10) / 10).toString().replace(".", ",") : Math.round(x)}%`;
+  const titulo = <span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: compacto ? 17 : 19 }}>Taxa de inscrição<span style={{ fontWeight: 500, color: C.mute, fontSize: compacto ? 15 : 16 }}> · {inteiro(t.inscricoes)} de {inteiro(t.pessoas)} pessoas</span></span>;
+  if (t.meta == null) return (
+    <div className="row nw" style={{ alignItems: "baseline", gap: 8 }}>{titulo}<div style={{ flex: 1 }} /><span className="vl" style={{ fontSize: compacto ? 32 : 40 }}>{fmt(taxa)}</span></div>
+  );
+  const pctMeta = (taxa / t.meta) * 100, tom = tomPorDiferenca(pctMeta - 100);
+  const faltam = Math.max(1, Math.ceil((t.meta / 100) * t.pessoas - t.inscricoes - 1e-6));
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: compacto ? 3 : 6 }}>
+      {titulo}
+      <div className="row nw" style={{ alignItems: "baseline", gap: 8 }}><span className="vl" style={{ fontSize: compacto ? 32 : 40 }}>{fmt(taxa)}</span><span className="mu" style={{ fontSize: compacto ? 19 : 22, fontWeight: 600 }}>/ {fmt(t.meta)}</span><div style={{ flex: 1 }} />
+        <Selo tom={tom}>{taxa >= t.meta - 1e-9 ? "meta batida" : `faltam ${inteiro(faltam)} inscriç${faltam === 1 ? "ão" : "ões"}`}</Selo></div>
+      <Barra pct={pctMeta} tom={tom} />
+    </div>
+  );
+}
 // conversao sempre em porcentagem (sem ninguem que veio ao workshop ainda: 0%)
 const pct = (a: number, b: number) => `${b > 0 ? Math.round((a / b) * 100) : 0}%`;
 // Conversao do workshop (time): vendas fechadas contra quem veio ao workshop, no periodo do filtro (desde 24/11: etapas "Venda fechada" e "Veio ao workshop" do CRM)
@@ -699,7 +719,9 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
         {p.tipo === "closer" && temItem(q, "funil") && <><div style={{ flex: 1 }} /><Conversao c={conv} selo /></>}
         {p.tipo === "sdr" && graf && sem && <><div style={{ flex: 1 }} /><QuadroSemRetorno s={p.semRetorno!} nome={p.nome} cabecalho /></>}
       </div>
-      {p.conversas && !p.sdr2 && temItem(q, "conversas") && <MetaBarra rotulo="Conversas trocadas" v={p.conversas.v} meta={p.conversas.meta} ritmoPct={ritmoPct} compacto={compacto} />}
+      {/* taxa de inscricao no lugar das conversas trocadas (pedido da gestao, 11/12/2026); sem a conta das pessoas (erro): as conversas */}
+      {p.taxa && !p.sdr2 && temItem(q, "conversas") && <TaxaBarra t={p.taxa} compacto={compacto} />}
+      {!p.taxa && p.conversas && !p.sdr2 && temItem(q, "conversas") && <MetaBarra rotulo="Conversas trocadas" v={p.conversas.v} meta={p.conversas.meta} ritmoPct={ritmoPct} compacto={compacto} />}
       {p.marcacoes && !p.sdr2 && temItem(q, "marcacoes") && <QuadroMeta rotulo="Inscrições no workshop" v={p.marcacoes.v} meta={p.marcacoes.meta} ritmoPct={ritmoPct} compacto={compacto}
         modal={p.marcacoes.lista ? { titulo: `Inscrições no workshop · ${p.nome}`, sub: "no período · até 24/11 pela conversa (IA) · desde 25/11 pela etapa “Inscrito no workshop” do CRM", colDetalhe: "De onde veio",
           linhas: p.marcacoes.lista.map((l) => ({ cliente: l.cliente, data: l.data, detalhe: l.origem === "crm" ? `CRM${l.cortesia ? " · cortesia" : ""}${l.movidoPor ? ` · por ${l.movidoPor}` : ""}` : "Conversa", em: l.em })) } : null} />}
