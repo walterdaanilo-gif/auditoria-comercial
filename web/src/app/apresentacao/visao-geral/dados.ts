@@ -52,7 +52,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     return r;
   };
 
-  const [rRes, rPerf, rInst, rCfg, resultados, rTem, rSem, rEtapas, rFup, rPres, rIns, rFunil, rEnt, rInterno, rConv] = await Promise.all([
+  const [rRes, rPerf, rInst, rCfg, resultados, rTem, rSem, rEtapas, rFup, rPres, rIns, rFunil, rEnt, rInterno, rConv, rHist] = await Promise.all([
     comRetentativa(() => db.rpc("resumo_sdr2", { p_from: ini, p_to: hoje })),
     db.from("profiles").select("id,nome,funcao,ativo,foto_url").order("nome"),
     db.from("instancias_whatsapp").select("vendedor_id").eq("org_id", org),
@@ -102,6 +102,9 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
       }
       return { data: todas, error: null };
     })(),
+    // grafico dos follow-ups atrasados no cartao (11/12/2026): um ponto por dia, ultimos 14 dias ate hoje (nao segue o periodo,
+    // como o numero do quadro). Tabela ainda nao criada (supabase/followups_historico.sql): sem grafico
+    db.from("followups_historico").select("vendedor_id,dia,qtd").gte("dia", somaDias(hojeReal, -13)).lte("dia", hojeReal).limit(5000),
   ]);
 
   const nomeDe = new Map(((rPerf.data ?? []) as Perfil[]).map((p) => [p.id, p.nome])); // quem vendeu, na lista de vendas do produto
@@ -151,7 +154,10 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     ...inscritosCrm.filter((r) => r.vendedorId === id).map((r) => ({ cliente: r.cliente || "—", dia: r.data, origem: "crm" as const, cortesia: !!r.cortesia, movidoPor: r.movidoPor })),
     ...insConversa.filter((a) => a.vendedor_id === id).map((a) => ({ cliente: a.cliente || "—", dia: a.dia, origem: "conversa" as const })),
   ].sort((x, y) => y.dia.localeCompare(x.dia)).map(({ dia, ...r }) => ({ ...r, data: ddmm(dia), em: dia })) : undefined;
-  const somaDe = (id: string) => ({ respostas: linhas.filter((l) => l.vendedor_id === id).reduce((s, l) => s + n(l.respostas), 0), marcacoes: inscricoesDe(id) });
+  const somaDe = (id: string) => ({ respostas: linhas.filter((l) => l.vendedor_id === id).reduce((s, l) => s + n(l.respostas), 0), marcacoes: inscricoesDe(id),
+    ligacoes: linhas.filter((l) => l.vendedor_id === id).reduce((s, l) => s + n(l.ligacoes), 0), atendidas: linhas.filter((l) => l.vendedor_id === id).reduce((s, l) => s + n(l.ligacoes_atendidas), 0) });
+  // ligacoes atendidas do SDR 1 (pedido da gestao, 11/12/2026): meta por dia util x dias uteis, igual as conversas
+  const metaLig = cfg.meta_sdr_ligacoes != null && n(cfg.meta_sdr_ligacoes) > 0 ? n(cfg.meta_sdr_ligacoes) * diasUteisMes : null;
   const metaConvDia = n(cfg.meta_sdr_conversas ?? 25), metaMarcDia = n(cfg.meta_sdr_marcacoes ?? 6);
   const metaConv = metaConvDia * diasUteisMes, metaMarc = metaMarcDia * diasUteisMes;
   // metas do SDR 2 (Configuracoes): por dia util x dias uteis, igual as do SDR 1. Sem meta: null (a TV mostra so o numero)
@@ -179,7 +185,14 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   type Fup = { vendedor_id: string; qtd: number; mais_antigo_dias: number | null; dias_regra: number | null; calculado_em: string; leads?: { nome: string; desde: string | null; dias: number; sem_resposta: boolean }[] | null };
   const quandoBR = (iso: string | null) => (iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)).replace(",", "") : "—");
   const fups = new Map(((rFup.error ? [] : rFup.data ?? []) as Fup[]).filter((f) => Date.now() - Date.parse(f.calculado_em) < 3600_000).map((f) => [f.vendedor_id, f]));
-  const followupsDe = (id: string) => { const f = fups.get(id); return f ? { qtd: n(f.qtd), maisAntigo: f.mais_antigo_dias, dias: n(f.dias_regra ?? cfg.followup_alerta_d ?? 6),
+  // meta de follow-ups = MAXIMO de atrasados por pessoa (Configuracoes; pedido da gestao 11/12/2026, o foco do time)
+  const metaFup = cfg.meta_followups_max != null ? n(cfg.meta_followups_max) : null;
+  const hist = new Map(((rHist.error ? [] : rHist.data ?? []) as { vendedor_id: string; dia: string; qtd: number }[]).map((h) => [`${h.vendedor_id}|${h.dia}`, n(h.qtd)]));
+  const dias14 = Array.from({ length: 14 }, (_, i) => somaDias(hojeReal, i - 13));
+  // hoje vale o retrato de agora (o mesmo numero do quadro); os outros dias, o ultimo calculo do dia
+  const serieFup = (id: string, f: Fup) => rHist.error ? undefined
+    : dias14.map((d) => ({ data: ddmm(d), qtd: d === hojeReal ? n(f.qtd) : hist.get(`${id}|${d}`) ?? null }));
+  const followupsDe = (id: string) => { const f = fups.get(id); return f ? { qtd: n(f.qtd), maisAntigo: f.mais_antigo_dias, dias: n(f.dias_regra ?? cfg.followup_alerta_d ?? 6), meta: metaFup, serie: serieFup(id, f),
     ...(Array.isArray(f.leads) ? { lista: f.leads.map((l) => ({ nome: l.nome, quando: quandoBR(l.desde), dias: n(l.dias), semResposta: !!l.sem_resposta, em: l.desde ?? "" })) } : {}) } : null; };
   const pessoa = (p: Perfil, tipo: "sdr" | "closer"): Pessoa => {
     const vs = vendas.filter((v) => v.vendedorId === p.id), t = somaDe(p.id);
@@ -188,6 +201,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
       conversas: tipo === "sdr" ? { v: t.respostas, meta: metaConv } : null,
       marcacoes: tipo === "sdr" ? { v: t.marcacoes, meta: metaMarc, lista: listaInscricoes(p.id) } : null,
       vendasValor: vs.reduce((s, v) => s + (v.valor ?? 0), 0), vendasN: vs.length,
+      ligacoes: tipo === "sdr" && !ehSdr2(p) ? { v: t.atendidas, total: t.ligacoes, meta: metaLig } : null,
       // meta das agendadas = a mesma das realizadas (Configuracoes: reunioes por dia util), ate ter meta propria
       agendadas: tipo === "closer" && etapas ? { v: noFunil(p.id, "reuniao_de_diagnostico"), meta: metaReun || null, lista: listaReunioes(p.id, "reuniao_de_diagnostico") } : null,
       reunioes: tipo === "closer" && etapas && metaReun ? { v: noFunil(p.id, ETAPA_REALIZADO_CLOSER), meta: metaReun, lista: listaReunioes(p.id) } : null,

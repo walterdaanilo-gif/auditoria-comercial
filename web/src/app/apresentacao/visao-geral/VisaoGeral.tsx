@@ -336,23 +336,25 @@ function Faturamento({ d, q }: { d: VisaoGeralDados; q: QuadroCfg }) {
 
 // ---------------- por pessoa ----------------
 // compacto: card do SDR com follow-ups (4 blocos no card): letras um pouco menores para nada passar da borda
-function MetaBarra({ rotulo, v, meta, ritmoPct, compacto = false, bloco = false }: { rotulo: string; v: number; meta: number | null; ritmoPct: number; compacto?: boolean; bloco?: boolean }) {
+function MetaBarra({ rotulo, extra, v, meta, ritmoPct, compacto = false, bloco = false }: { rotulo: string; extra?: string; v: number; meta: number | null; ritmoPct: number; compacto?: boolean; bloco?: boolean }) {
+  // extra: complemento pequeno ao lado do titulo (ex.: ligacoes "de 231 feitas")
+  const titulo = <span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: compacto ? 17 : 19 }}>{rotulo}{extra && <span style={{ fontWeight: 500, color: C.mute, fontSize: compacto ? 15 : 16 }}> · {extra}</span>}</span>;
   // sem meta, no modelo das conversas e inscricoes (quadros do SDR 2): titulo em cima e o numero grande embaixo
   if (meta == null && bloco) return (
     <div style={{ display: "flex", flexDirection: "column", gap: compacto ? 3 : 6 }}>
-      <span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: compacto ? 17 : 19 }}>{rotulo}</span>
+      {titulo}
       <span className="vl" style={{ fontSize: compacto ? 32 : 40 }}>{inteiro(v)}</span>
     </div>
   );
-  // sem meta (ex.: reunioes agendadas): so o numero, na linha do titulo
+  // sem meta (ex.: ligacoes sem meta em Configuracoes): so o numero, na linha do titulo
   if (meta == null) return (
-    <div className="row nw" style={{ alignItems: "baseline", gap: 8 }}><span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: compacto ? 17 : 19 }}>{rotulo}</span><div style={{ flex: 1 }} /><span className="vl" style={{ fontSize: compacto ? 32 : 40 }}>{inteiro(v)}</span></div>
+    <div className="row nw" style={{ alignItems: "baseline", gap: 8 }}>{titulo}<div style={{ flex: 1 }} /><span className="vl" style={{ fontSize: compacto ? 32 : 40 }}>{inteiro(v)}</span></div>
   );
   const pct = meta > 0 ? (v / meta) * 100 : 0;
   const dif = pct - ritmoPct, tom = tomPorDiferenca(dif);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: compacto ? 3 : 6 }}>
-      <span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: compacto ? 17 : 19 }}>{rotulo}</span>
+      {titulo}
       <div className="row nw" style={{ alignItems: "baseline", gap: 8 }}><span className="vl" style={{ fontSize: compacto ? 32 : 40 }}>{inteiro(v)}</span><span className="mu" style={{ fontSize: compacto ? 19 : 22, fontWeight: 600 }}>/ {inteiro(meta)}</span><div style={{ flex: 1 }} /><Selo tom={tom}>{seloRitmo(dif)}</Selo></div>
       <Barra pct={pct} tom={tom} />
     </div>
@@ -500,16 +502,80 @@ function QuadroNumero({ titulo, sub, subCurto, qtd, tom, clica, abrir, compacto,
     </button>
   );
 }
+// com meta (maximo por pessoa, Configuracoes): verde ate a meta, vermelho acima. Sem meta: qualquer atrasado e vermelho
+const acimaDaMeta = (qtd: number, meta: number | null | undefined) => (meta != null ? qtd > meta : qtd > 0);
 function QuadroFollowups({ f, nome, compacto = false, estreito = false }: { f: Fups; nome: string; compacto?: boolean; estreito?: boolean }) {
   const [aberto, setAberto] = useState(false);
-  const tom = f.qtd > 0 ? TOM.bad : TOM.ok, clica = f.qtd > 0;
+  const tom = acimaDaMeta(f.qtd, f.meta) ? TOM.bad : TOM.ok, clica = f.qtd > 0;
+  const meta = f.meta != null ? `meta: até ${inteiro(f.meta)}` : "";
   return (
     <>
       <QuadroNumero titulo="Follow-ups atrasados" qtd={f.qtd} tom={tom} clica={clica} abrir={() => setAberto(true)} compacto={compacto} estreito={estreito}
-        sub={f.qtd > 0 ? `${f.dias}+ dias sem mensagem${f.maisAntigo != null ? ` · mais antigo ${f.maisAntigo} dias` : ""}` : "nenhum cliente esperando"}
-        subCurto={f.qtd > 0 ? `${f.dias}+ dias sem msg` : "ninguém esperando"} />
+        sub={[meta, f.qtd > 0 ? `${f.dias}+ dias sem mensagem${f.maisAntigo != null ? ` · mais antigo ${f.maisAntigo} dias` : ""}` : "nenhum cliente esperando"].filter(Boolean).join(" · ")}
+        subCurto={meta || (f.qtd > 0 ? `${f.dias}+ dias sem msg` : "ninguém esperando")} />
       {aberto && <ListaFollowups f={f} nome={nome} fechar={() => setAberto(false)} />}
     </>
+  );
+}
+// Follow-ups atrasados com o grafico dos ultimos 14 dias (pedido da gestao, 11/12/2026: o foco do time), num quadro so da
+// largura do cartao: titulo em cima; numero e meta a esquerda, grafico a direita (cartao estreito, 4+ pessoas: grafico embaixo).
+// Clicar abre a lista, como antes.
+// alto: altura do grafico (o cartao do SDR e mais cheio; no do closer sobra espaco)
+function QuadroFollowupsGrafico({ f, nome, largo, alto }: { f: Fups; nome: string; largo: boolean; alto: number }) {
+  const [aberto, setAberto] = useState(false);
+  const ruim = acimaDaMeta(f.qtd, f.meta), clica = f.qtd > 0;
+  const primeiro = (f.serie ?? []).findIndex((s) => s.qtd != null), n = (f.serie ?? []).length;
+  return (
+    <>
+      <button type="button" className="pr" onClick={() => clica && setAberto(true)} disabled={!clica} aria-haspopup="dialog" title={clica ? "Ver quem são" : undefined} aria-label="Follow-ups atrasados"
+        style={{ background: "var(--vg-dentro)", borderRadius: 12, width: "100%", textAlign: "left", color: "inherit", cursor: clica ? "pointer" : "default", padding: "6px 14px", display: "flex", flexDirection: "column", gap: 2 }}>
+        <div className="row nw" style={{ gap: 8, alignItems: "baseline" }}>
+          <span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: 17 }}>Follow-ups atrasados</span>
+          <div style={{ flex: 1 }} />
+          <span className="mu nw" style={{ fontSize: 13 }}>{primeiro === n - 1 ? "gráfico começa hoje" : primeiro > 0 ? `desde ${f.serie![primeiro].data}` : "últimos 14 dias"}</span>
+          {f.meta != null && <span className="nw" style={{ fontSize: 13, fontWeight: 700, color: TOM.ok.c }}>- - meta {inteiro(f.meta)}</span>}
+        </div>
+        <div style={{ display: "flex", flexDirection: largo ? "row" : "column", gap: largo ? 14 : 4, alignItems: largo ? "center" : "stretch", minWidth: 0 }}>
+          <div className="row nw" style={{ alignItems: "baseline", gap: 8, flexShrink: 0 }}>
+            <span className="vl" style={{ fontSize: 36, color: ruim ? TOM.bad.c : TOM.ok.c }}>{inteiro(f.qtd)}</span>
+            <span className="mu nw" style={{ fontSize: 14, lineHeight: 1.15 }}>{f.meta != null ? <>meta<br />até {inteiro(f.meta)}</> : `${f.dias}+ dias`}</span>
+          </div>
+          <div style={{ flex: 1, minWidth: 0, height: alto }}><GraficoFollowups f={f} /></div>
+        </div>
+      </button>
+      {aberto && <ListaFollowups f={f} nome={nome} fechar={() => setAberto(false)} />}
+    </>
+  );
+}
+// So o grafico: um ponto por dia dos ultimos 14 dias (o ultimo calculo do dia; hoje = o numero de agora) e a linha tracejada da
+// meta. Ponto verde dentro da meta, vermelho acima. O historico comeca a ser gravado em 11/12/2026: dia sem calculo fica sem ponto
+// (a linha so liga dias seguidos)
+function GraficoFollowups({ f }: { f: Fups }) {
+  const serie = f.serie ?? [];
+  const vals = serie.map((s) => s.qtd).filter((x): x is number => x != null);
+  const topo = Math.max(1, f.meta ?? 0, ...vals) * 1.15;
+  const W = 100, H = 100, n = serie.length;
+  const x = (i: number) => (n > 1 ? (i / (n - 1)) * W : W / 2), y = (v: number) => H - (v / topo) * H;
+  // trechos de dias seguidos com dado
+  const trechos: string[] = [];
+  let atual = "";
+  serie.forEach((s, i) => {
+    if (s.qtd == null) { if (atual) trechos.push(atual); atual = ""; return; }
+    atual += `${atual ? "L" : "M"}${x(i).toFixed(2)} ${y(s.qtd).toFixed(2)}`;
+  });
+  if (atual) trechos.push(atual);
+  const traco = { vectorEffect: "non-scaling-stroke" as const, fill: "none" };
+  return (
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
+        <svg viewBox={`0 -6 ${W} ${H + 12}`} preserveAspectRatio="none" width="100%" height="100%" role="img"
+          aria-label={`Follow-ups atrasados nos últimos 14 dias: ${serie.map((s) => `${s.data} ${s.qtd ?? "sem dado"}`).join(", ")}`} style={{ display: "block", overflow: "visible" }}>
+          <line x1={0} x2={W} y1={H} y2={H} stroke="var(--vg-grade)" strokeWidth={1} {...traco} />
+          {f.meta != null && <line x1={0} x2={W} y1={y(f.meta)} y2={y(f.meta)} stroke={TOM.ok.barra} strokeWidth={2} strokeDasharray="6 5" {...traco} />}
+          {trechos.map((d, i) => <path key={i} d={d} stroke={C.real} strokeWidth={3} strokeLinejoin="round" {...traco} />)}
+          {/* pontos: caminho de tamanho zero com ponta redonda (fica redondo mesmo com o SVG esticado) */}
+          {serie.map((s, i) => s.qtd == null ? null : <path key={`p${i}`} d={`M${x(i)} ${y(s.qtd)}l0 0`} stroke={acimaDaMeta(s.qtd, f.meta) ? TOM.bad.barra : TOM.ok.barra} strokeWidth={i === n - 1 ? 11 : 8} strokeLinecap="round" {...traco} />)}
+        </svg>
+    </div>
   );
 }
 // Quadro de meta do cartao (inscricoes do SDR, reunioes do closer) que abre a lista de quem entrou na conta (mesmo padrao dos outros modais)
@@ -573,14 +639,20 @@ function LadoALado({ largo, a, b }: { largo: boolean; a: ReactNode; b: ReactNode
   return <>{a}{b}</>;
 }
 // Leads sem retorno do SDR (mesma conta do quadro do time): clicar abre a lista, igual ao modal do quadro do time
-function QuadroSemRetorno({ s, nome, compacto = false, estreito = false }: { s: NonNullable<Pessoa["semRetorno"]>; nome: string; compacto?: boolean; estreito?: boolean }) {
+// cabecalho: versao pequena no canto do cartao do SDR, ao lado do nome (11/12/2026: o espaco embaixo ficou para o grafico dos follow-ups)
+function QuadroSemRetorno({ s, nome, compacto = false, estreito = false, cabecalho = false }: { s: NonNullable<Pessoa["semRetorno"]>; nome: string; compacto?: boolean; estreito?: boolean; cabecalho?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const tom = s.qtd > 0 ? TOM.bad : TOM.ok, clica = s.qtd > 0;
   const k: Kpi = { valor: String(s.qtd), sub: "", tom: s.qtd > 0 ? "bad" : "ok", lista: s.lista };
   return (
     <>
-      <QuadroNumero titulo="Leads sem retorno" qtd={s.qtd} tom={tom} clica={clica} abrir={() => setAberto(true)} compacto={compacto} estreito={estreito}
-        sub={s.qtd > 0 ? "mais de 15 min sem resposta" : "ninguém esperando"} subCurto={s.qtd > 0 ? "esperando 15+ min" : "ninguém esperando"} />
+      {cabecalho
+        ? <button type="button" className="pr" onClick={() => clica && setAberto(true)} disabled={!clica} aria-haspopup="dialog" title={clica ? "Ver quem são" : undefined} aria-label="Leads sem retorno"
+            style={{ background: "var(--vg-dentro)", borderRadius: 12, padding: "6px 12px", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, color: "inherit", cursor: clica ? "pointer" : "default", flexShrink: 0 }}>
+            <div className="row nw" style={{ alignItems: "baseline", gap: 8 }}><span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: 14, lineHeight: 1.1 }}>Leads sem<br />retorno</span><span className="vl" style={{ fontSize: 28, color: tom.c }}>{inteiro(s.qtd)}</span></div>
+          </button>
+        : <QuadroNumero titulo="Leads sem retorno" qtd={s.qtd} tom={tom} clica={clica} abrir={() => setAberto(true)} compacto={compacto} estreito={estreito}
+            sub={s.qtd > 0 ? "mais de 15 min sem resposta" : "ninguém esperando"} subCurto={s.qtd > 0 ? "esperando 15+ min" : "ninguém esperando"} />}
       {aberto && <ListaSemRetorno titulo={`Leads sem retorno · ${nome}`} k={k} fechar={() => setAberto(false)} />}
     </>
   );
@@ -591,40 +663,56 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
   // 4 blocos (SDR: conversas, inscricoes, follow-ups e vendas; closer: reunioes, conversao, follow-ups e vendas): tudo um pouco mais junto
   // SDR 2: presenca, agendadas e realizadas no lugar de conversas e inscricoes (e sem vendas pagas)
   const compacto = (p.tipo === "sdr" && fup && (!!p.sdr2 || (temItem(q, "conversas") && temItem(q, "marcacoes")))) || (reun && fup && temItem(q, "funil"));
+  const sem = !!p.semRetorno && temItem(q, "semretorno_sdr");
+  // grafico dos follow-ups (11/12/2026); sem historico no banco ainda (tabela nao criada): o quadro antigo, so com o numero
+  const graf = fup && !!p.followups!.serie && temItem(q, "followup_grafico");
+  // SDR com o grafico: leads sem retorno sobe para o cabecalho e os blocos ficam mais juntos (cabe na TV 1920x1080)
+  const apertado = p.tipo === "sdr" && graf && sem;
+  // vendas pagas so no cartao do closer: o do SDR (Daniel) nao mostra mais (pedido da gestao, 11/12/2026)
+  const vendas = temItem(q, "vendas") && p.tipo === "closer" ? (
+    <div style={{ background: "var(--vg-destaque)", borderRadius: 12, padding: compacto ? "8px 16px" : "10px 16px", display: "flex", flexDirection: "column", gap: compacto ? 2 : 4, height: "100%", minWidth: 0 }}>
+      {/* compacto: a quantidade sobe para a linha do titulo (uma linha a menos) */}
+      <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
+        <span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: compacto ? 17 : 19 }}>Vendas pagas</span>
+        {compacto && <><div style={{ flex: 1 }} /><span className="mu nw" style={{ fontSize: 15 }}>{p.vendasN} venda{p.vendasN === 1 ? "" : "s"}</span></>}
+      </div>
+      <span className="vl nw" style={{ fontSize: compacto ? 30 : 32, fontVariantNumeric: "tabular-nums" }}>{moeda(p.vendasValor)}</span>
+      {!compacto && <span className="mu nw" style={{ fontSize: 17 }}>{p.vendasN} venda{p.vendasN === 1 ? "" : "s"}</span>}
+    </div>
+  ) : null;
   return (
-    <div style={{ background: "var(--vg-caixa)", border: `1px solid ${C.linha}`, borderRadius: 16, padding: compacto ? "12px 20px" : "14px 20px", display: "flex", flexDirection: "column", justifyContent: "flex-start", gap: compacto ? 9 : 12, minWidth: 0, minHeight: 0 }}>
+    <div style={{ background: "var(--vg-caixa)", border: `1px solid ${C.linha}`, borderRadius: 16, padding: compacto ? "12px 20px" : "14px 20px", display: "flex", flexDirection: "column", justifyContent: "flex-start", gap: compacto ? (apertado ? 6 : 9) : 12, minWidth: 0, minHeight: 0 }}>
       <div className="row" style={{ gap: 12 }}>
         {p.foto ? <img src={p.foto} alt="" style={{ width: 48, height: 48, borderRadius: "50%", objectFit: "cover" }} /> : <span style={{ width: 48, height: 48, borderRadius: "50%", background: "var(--vg-avatar)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 18, color: C.texto }}>{p.sigla}</span>}
-        <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}><span className="vl nw" style={{ fontSize: 28, overflow: "hidden", textOverflow: "ellipsis" }}>{p.nome}</span><span className="lb nw" style={{ fontSize: 13, color: C.mute }}>{p.tipo === "sdr" ? "SDR" : "Closer"}</span></div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}><span className="vl nw" title={p.nome} style={{ fontSize: apertado ? 24 : 28, overflow: "hidden", textOverflow: "ellipsis" }}>{p.nome}</span><span className="lb nw" style={{ fontSize: 13, color: C.mute }}>{p.tipo === "sdr" ? "SDR" : "Closer"}</span></div>
         {p.tipo === "closer" && temItem(q, "funil") && <><div style={{ flex: 1 }} /><Conversao c={conv} selo /></>}
+        {p.tipo === "sdr" && graf && sem && <><div style={{ flex: 1 }} /><QuadroSemRetorno s={p.semRetorno!} nome={p.nome} cabecalho /></>}
       </div>
       {p.conversas && !p.sdr2 && temItem(q, "conversas") && <MetaBarra rotulo="Conversas trocadas" v={p.conversas.v} meta={p.conversas.meta} ritmoPct={ritmoPct} compacto={compacto} />}
       {p.marcacoes && !p.sdr2 && temItem(q, "marcacoes") && <QuadroMeta rotulo="Inscrições no workshop" v={p.marcacoes.v} meta={p.marcacoes.meta} ritmoPct={ritmoPct} compacto={compacto}
         modal={p.marcacoes.lista ? { titulo: `Inscrições no workshop · ${p.nome}`, sub: "no período · até 24/11 pela conversa (IA) · desde 25/11 pela etapa “Inscrito no workshop” do CRM", colDetalhe: "De onde veio",
           linhas: p.marcacoes.lista.map((l) => ({ cliente: l.cliente, data: l.data, detalhe: l.origem === "crm" ? `CRM${l.cortesia ? " · cortesia" : ""}${l.movidoPor ? ` · por ${l.movidoPor}` : ""}` : "Conversa", em: l.em })) } : null} />}
-      {p.tipo === "closer" && p.agendadas && temItem(q, "agendadas") && <QuadroMeta rotulo="Reuniões agendadas" v={p.agendadas.v} meta={p.agendadas.meta} ritmoPct={ritmoPct} compacto={compacto}
-        modal={p.agendadas.lista ? { titulo: `Reuniões agendadas · ${p.nome}`, sub: "cartões que entraram na etapa “Reunião de diagnóstico” (diagnóstico agendado) do CRM no período", linhas: p.agendadas.lista } : null} />}
+      {/* ligacoes atendidas do SDR 1 (pedido da gestao, 11/12/2026); o closer (Walter) nao mostra mais as reunioes agendadas */}
+      {p.ligacoes && !p.sdr2 && temItem(q, "ligacoes_sdr") && <MetaBarra rotulo="Ligações atendidas" extra={`de ${inteiro(p.ligacoes.total)} feitas`} v={p.ligacoes.v} meta={p.ligacoes.meta} ritmoPct={ritmoPct} compacto={compacto} />}
       {reun && <QuadroMeta rotulo="Reuniões realizadas" v={p.reunioes!.v} meta={p.reunioes!.meta} ritmoPct={ritmoPct} compacto={compacto}
         modal={p.reunioes!.lista ? { titulo: `Reuniões realizadas · ${p.nome}`, sub: "cartões que entraram na etapa “Diagnóstico realizado” do CRM no período", linhas: p.reunioes!.lista } : null} />}
       {/* SDR 2: presenca no workshop e reunioes (etapas do funil Workshop), so o numero; clicar abre os cartoes */}
       {p.sdr2 && ([["Presença no workshop", "Veio ao workshop", p.sdr2.presenca], ["Reuniões agendadas", "Diagnóstico agendado", p.sdr2.agendadas], ["Reuniões realizadas", "Diagnóstico realizado", p.sdr2.realizadas]] as const).map(([rotulo, etapa, x]) =>
         <QuadroMeta key={rotulo} rotulo={rotulo} v={x.v} meta={x.meta} ritmoPct={ritmoPct} compacto={compacto} bloco
           modal={{ titulo: `${rotulo} · ${p.nome}`, sub: `cartões que entraram na etapa “${etapa}” do CRM no período`, linhas: x.lista }} />)}
-      {/* lado a lado so com cartao largo (ate 3 pessoas); com 4+ nao cabe e fica um embaixo do outro
-          SDR e closer: follow-ups | leads sem retorno (a conversao do workshop do closer fica no canto, ao lado do nome) */}
-      <LadoALado largo={largo}
-        a={fup ? <QuadroFollowups f={p.followups!} nome={p.nome} compacto={compacto} estreito={largo && !!p.semRetorno && temItem(q, "semretorno_sdr")} /> : null}
-        b={p.semRetorno && temItem(q, "semretorno_sdr") ? <QuadroSemRetorno s={p.semRetorno} nome={p.nome} compacto={compacto} estreito={largo && fup} /> : null} />
-      {/* vendas pagas so no cartao do closer: o do SDR (Daniel) nao mostra mais (pedido da gestao, 11/12/2026) */}
-      {temItem(q, "vendas") && p.tipo === "closer" && <div style={{ marginTop: "auto", background: "var(--vg-destaque)", borderRadius: 12, padding: compacto ? "8px 16px" : "10px 16px", display: "flex", flexDirection: "column", gap: compacto ? 2 : 4 }}>
-        {/* compacto: a quantidade sobe para a linha do titulo (uma linha a menos) */}
-        <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
-          <span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: compacto ? 17 : 19 }}>Vendas pagas</span>
-          {compacto && <><div style={{ flex: 1 }} /><span className="mu nw" style={{ fontSize: 15 }}>{p.vendasN} venda{p.vendasN === 1 ? "" : "s"}</span></>}
-        </div>
-        <span className="vl nw" style={{ fontSize: compacto ? 30 : 32, fontVariantNumeric: "tabular-nums" }}>{moeda(p.vendasValor)}</span>
-        {!compacto && <span className="mu nw" style={{ fontSize: 17 }}>{p.vendasN} venda{p.vendasN === 1 ? "" : "s"}</span>}
-      </div>}
+      {graf ? <>
+        {/* com o grafico (11/12/2026): follow-ups com o grafico na largura toda; leads sem retorno no cabecalho (SDR) ou ao
+            lado das vendas pagas, no fundo (closer) */}
+        <QuadroFollowupsGrafico f={p.followups!} nome={p.nome} largo={largo} alto={p.tipo === "closer" ? 84 : 36} />
+        {p.tipo === "closer" && <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: compacto ? 9 : 12 }}><LadoALado largo={largo} a={sem ? <QuadroSemRetorno s={p.semRetorno!} nome={p.nome} compacto={compacto} estreito={largo && !!vendas} /> : null} b={vendas} /></div>}
+      </> : <>
+        {/* lado a lado so com cartao largo (ate 3 pessoas); com 4+ nao cabe e fica um embaixo do outro
+            SDR e closer: follow-ups | leads sem retorno (a conversao do workshop do closer fica no canto, ao lado do nome) */}
+        <LadoALado largo={largo}
+          a={fup ? <QuadroFollowups f={p.followups!} nome={p.nome} compacto={compacto} estreito={largo && sem} /> : null}
+          b={sem ? <QuadroSemRetorno s={p.semRetorno!} nome={p.nome} compacto={compacto} estreito={largo && fup} /> : null} />
+        {vendas && <div style={{ marginTop: "auto" }}>{vendas}</div>}
+      </>}
     </div>
   );
 }

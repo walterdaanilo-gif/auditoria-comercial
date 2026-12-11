@@ -202,7 +202,9 @@ function EditorQuadros({ s, set }: { s: Settings; set: (p: Partial<Settings>) =>
     if (id === "faturamento") return <Linha titulo="Meta do mês" sub="Sem meta, a TV mostra só o faturamento e a projeção"><Numero vazio centavos max={100000000} largura="w-40" valor={s.meta_fat_mes ?? null} onChange={(v) => set({ meta_fat_mes: v })} sufixo="R$" /></Linha>;
     if (id === "pessoas") return <>
       <Linha titulo="Meta de conversas trocadas" sub="Vale também em Equipe e metas"><Numero valor={s.meta_sdr_conversas} onChange={(v) => set({ meta_sdr_conversas: v ?? 0 })} sufixo={dia} largura="w-24" /></Linha>
-      <Linha titulo="Meta de marcações" sub="Vale também em Equipe e metas"><Numero valor={s.meta_sdr_marcacoes} onChange={(v) => set({ meta_sdr_marcacoes: v ?? 0 })} sufixo={dia} largura="w-24" /></Linha></>;
+      <Linha titulo="Meta de marcações" sub="Vale também em Equipe e metas"><Numero valor={s.meta_sdr_marcacoes} onChange={(v) => set({ meta_sdr_marcacoes: v ?? 0 })} sufixo={dia} largura="w-24" /></Linha>
+      <Linha titulo="Meta de ligações atendidas" sub="SDR 1. Vale também em Equipe e metas"><Numero vazio valor={s.meta_sdr_ligacoes ?? null} onChange={(v) => set({ meta_sdr_ligacoes: v })} sufixo={dia} largura="w-24" /></Linha>
+      <Linha titulo="Meta de follow-ups atrasados" sub="Máximo por pessoa. Vale também em Equipe e metas"><Numero vazio valor={s.meta_followups_max ?? null} onChange={(v) => set({ meta_followups_max: v })} sufixo="no máximo" largura="w-24" /></Linha></>;
     if (id === "conversas_time") return <Linha titulo="Meta de conversas trocadas" sub="A mesma de Equipe e metas"><Numero valor={s.meta_sdr_conversas} onChange={(v) => set({ meta_sdr_conversas: v ?? 0 })} sufixo={dia} /></Linha>;
     if (id === "marcacoes_time") return <Linha titulo="Meta de marcações" sub="A mesma de Equipe e metas"><Numero valor={s.meta_sdr_marcacoes} onChange={(v) => set({ meta_sdr_marcacoes: v ?? 0 })} sufixo={dia} /></Linha>;
     if (id === "primeira") return <Linha titulo="SLA da 1ª resposta" sub="O mesmo de Alerta crítico e SLA"><Numero min={1} max={10080} valor={s.sla_primeira_resposta_min} onChange={(v) => set({ sla_primeira_resposta_min: v ?? 15 })} sufixo="minutos" /></Linha>;
@@ -378,6 +380,11 @@ export default function FormConfig({ inicial, agenda, retornoAgenda, empresa = "
             <div className="label mb-1">Metas diárias do SDR 1</div>
             <Linha titulo="Conversas trocadas" sub="O lead respondeu à mensagem do SDR"><Numero valor={s.meta_sdr_conversas} onChange={(v) => set({ meta_sdr_conversas: v ?? 0 })} sufixo="por dia" /></Linha>
             <Linha titulo="Marcações" sub="Workshop + reunião de imersão"><Numero valor={s.meta_sdr_marcacoes} onChange={(v) => set({ meta_sdr_marcacoes: v ?? 0 })} sufixo="por dia" /></Linha>
+            <Linha titulo="Ligações atendidas" sub="Barra do SDR 1 na TV. Vazio = só o número"><Numero vazio valor={s.meta_sdr_ligacoes ?? null} onChange={(v) => set({ meta_sdr_ligacoes: v })} sufixo="por dia" /></Linha>
+          </div>
+          <div className="rounded-2xl border border-line p-4">
+            <div className="label mb-1">Follow-ups atrasados</div>
+            <Linha titulo="Máximo por pessoa" sub="SDR e Closer. Na TV, verde até a meta e vermelho acima. Vazio = sem meta"><Numero vazio valor={s.meta_followups_max ?? null} onChange={(v) => set({ meta_followups_max: v })} sufixo="atrasados" /></Linha>
           </div>
           <div className="rounded-2xl border border-line p-4">
             <div className="label mb-1">Metas diárias do SDR 2</div>
