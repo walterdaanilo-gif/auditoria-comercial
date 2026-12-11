@@ -40,8 +40,20 @@ const CSS = `
 .vg select:focus-visible,.vg input[type=date]:focus-visible{outline:2px solid ${C.label}}
 `;
 
-function Selo({ tom, children }: { tom: Tom; children: ReactNode }) {
-  return <span className="st" style={{ color: TOM[tom].c, background: TOM[tom].bg }}>{children}</span>;
+// pequeno: nas linhas compactas do cartao (numero, barra e selo juntos), para sobrar espaco para a barra
+function Selo({ tom, children, pequeno = false }: { tom: Tom; children: ReactNode; pequeno?: boolean }) {
+  return <span className="st" style={{ color: TOM[tom].c, background: TOM[tom].bg, ...(pequeno ? { fontSize: 14, padding: "3px 10px" } : {}) }}>{children}</span>;
+}
+// Selo do canto do cartao, ao lado do nome ("Leads sem retorno" do SDR e "Conversao workshop" do closer): os dois com o mesmo
+// formato, numero em cima e o nome numa linha embaixo, centralizados (antes o numero ficava torto ao lado de um texto de 2 linhas)
+function SeloCanto({ rotulo, valor, cor, clica, abrir, dica }: { rotulo: string; valor: string; cor?: string; clica: boolean; abrir: () => void; dica: string }) {
+  return (
+    <button type="button" className="pr" onClick={() => clica && abrir()} disabled={!clica} aria-haspopup="dialog" title={clica ? dica : undefined} aria-label={rotulo}
+      style={{ background: "var(--vg-dentro)", borderRadius: 12, padding: "6px 12px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3, minWidth: 104, flexShrink: 0, color: "inherit", cursor: clica ? "pointer" : "default" }}>
+      <span className="vl nw" style={{ fontSize: 28, color: cor }}>{valor}</span>
+      <span className="nw" style={{ fontWeight: 600, color: C.mute, fontSize: 12, lineHeight: 1 }}>{rotulo}</span>
+    </button>
+  );
 }
 const Barra = ({ pct, tom }: { pct: number; tom: Tom }) => (
   <div style={{ position: "relative", height: 12, background: C.trilho, borderRadius: 6 }}>
@@ -371,7 +383,7 @@ function MetaBarra({ rotulo, extra, v, meta, ritmoPct, compacto = false, bloco =
       <div className="row nw" style={{ alignItems: "center", gap: 10 }}>
         <span className="row nw" style={{ alignItems: "baseline", gap: 6, flexShrink: 0 }}><span className="vl" style={{ fontSize: 30 }}>{inteiro(v)}</span><span className="mu" style={{ fontSize: 18, fontWeight: 600 }}>/ {inteiro(meta)}</span></span>
         <div style={{ flex: 1, minWidth: 40 }}><Barra pct={pct} tom={tom} /></div>
-        <Selo tom={tom}>{seloFalta(v, meta, ritmoPct)}</Selo>
+        <Selo tom={tom} pequeno>{seloFalta(v, meta, ritmoPct)}</Selo>
       </div>
     </div>
   );
@@ -404,7 +416,7 @@ function TaxaBarra({ t, compacto, largo, linha = false }: { t: NonNullable<Pesso
       <div className="row nw" style={{ alignItems: "center", gap: 10 }}>
         <span className="row nw" style={{ alignItems: "baseline", gap: 6, flexShrink: 0 }}><span className="vl" style={{ fontSize: 30 }}>{fmt(taxa)}</span><span className="mu" style={{ fontSize: 18, fontWeight: 600 }}>/ {fmt(t.meta)}</span></span>
         <div style={{ flex: 1, minWidth: 40 }}><Barra pct={pctMeta} tom={tom} /></div>
-        <Selo tom={tom}>{taxa >= t.meta - 1e-9 ? "meta batida" : `faltam ${inteiro(faltam)} inscriç${faltam === 1 ? "ão" : "ões"}`}</Selo>
+        <Selo tom={tom} pequeno>{taxa >= t.meta - 1e-9 ? "meta batida" : `faltam ${inteiro(faltam)} inscriç${faltam === 1 ? "ão" : "ões"}`}</Selo>
       </div>
     </div>
   );
@@ -466,11 +478,7 @@ function Conversao({ c, selo = false }: { c: VisaoGeralDados["conversao"]; selo?
   // selo: versao discreta no canto superior direito do cartao do closer (ao lado do nome)
   if (selo) return (
     <>
-      <button type="button" className="pr" onClick={() => c && setAberto(true)} disabled={!c} aria-haspopup="dialog" title={c ? "Ver a conversão por produto" : undefined} aria-label="Conversão do workshop"
-        // mesmo formato do selo "Leads sem retorno" do SDR (rotulo em 2 linhas e o numero ao lado): estreito, nao corta o nome
-        style={{ background: "var(--vg-dentro)", borderRadius: 12, padding: "6px 12px", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, flexShrink: 0, color: "inherit", cursor: c ? "pointer" : "default" }}>
-        <div className="row nw" style={{ alignItems: "baseline", gap: 8 }}><span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: 14, lineHeight: 1.1 }}>Conversão<br />workshop</span><span className="vl" style={{ fontSize: 28 }}>{c ? pct(c.total, c.presentes) : "—"}</span></div>
-      </button>
+      <SeloCanto rotulo="Conversão workshop" valor={c ? pct(c.total, c.presentes) : "—"} clica={!!c} abrir={() => setAberto(true)} dica="Ver a conversão por produto" />
       {aberto && c && <DetalheConversao c={c} fechar={() => setAberto(false)} />}
     </>
   );
@@ -706,10 +714,7 @@ function QuadroSemRetorno({ s, nome, compacto = false, estreito = false, cabecal
   return (
     <>
       {cabecalho
-        ? <button type="button" className="pr" onClick={() => clica && setAberto(true)} disabled={!clica} aria-haspopup="dialog" title={clica ? "Ver quem são" : undefined} aria-label="Leads sem retorno"
-            style={{ background: "var(--vg-dentro)", borderRadius: 12, padding: "6px 12px", display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, color: "inherit", cursor: clica ? "pointer" : "default", flexShrink: 0 }}>
-            <div className="row nw" style={{ alignItems: "baseline", gap: 8 }}><span className="mu nw" style={{ fontWeight: 600, color: C.texto, fontSize: 14, lineHeight: 1.1 }}>Leads sem<br />retorno</span><span className="vl" style={{ fontSize: 28, color: tom.c }}>{inteiro(s.qtd)}</span></div>
-          </button>
+        ? <SeloCanto rotulo="Leads sem retorno" valor={inteiro(s.qtd)} cor={tom.c} clica={clica} abrir={() => setAberto(true)} dica="Ver quem são" />
         : <QuadroNumero titulo="Leads sem retorno" qtd={s.qtd} tom={tom} clica={clica} abrir={() => setAberto(true)} compacto={compacto} estreito={estreito}
             sub={s.qtd > 0 ? "mais de 15 min sem resposta" : "ninguém esperando"} subCurto={s.qtd > 0 ? "esperando 15+ min" : "ninguém esperando"} />}
       {aberto && <ListaSemRetorno titulo={`Leads sem retorno · ${nome}`} k={k} fechar={() => setAberto(false)} />}
@@ -733,6 +738,7 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
   const nEmCima = compacto && !(graf && largo && sem);
   // selo no canto do cabecalho (leads sem retorno do SDR ou conversao do closer): nome um pouco menor para nao cortar
   const comSelo = apertado || (p.tipo === "closer" && temItem(q, "funil"));
+  const longo = comSelo && p.nome.length > 13; // nome que nao cabe numa linha ao lado do selo (ex.: "Wyllyanne ...")
   const vendas = temItem(q, "vendas") && p.tipo === "closer" ? (
     <div style={{ background: "var(--vg-destaque)", borderRadius: 12, padding: compacto ? "8px 16px" : "10px 16px", display: "flex", flexDirection: "column", gap: compacto ? 2 : 4, height: "100%", minWidth: 0 }}>
       {/* compacto: a quantidade sobe para a linha do titulo (uma linha a menos) */}
@@ -748,7 +754,10 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
     <div style={{ background: "var(--vg-caixa)", border: `1px solid ${C.linha}`, borderRadius: 16, padding: compacto ? "12px 20px" : "14px 20px", display: "flex", flexDirection: "column", justifyContent: "flex-start", gap: compacto ? (apertado ? 6 : 9) : 12, minWidth: 0, minHeight: 0 }}>
       <div className="row" style={{ gap: 12 }}>
         {p.foto ? <img src={p.foto} alt="" style={{ width: 48, height: 48, borderRadius: "50%", objectFit: "cover" }} /> : <span style={{ width: 48, height: 48, borderRadius: "50%", background: "var(--vg-avatar)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 800, fontSize: 18, color: C.texto }}>{p.sigla}</span>}
-        <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}><span className="vl nw" title={p.nome} style={{ fontSize: comSelo ? 24 : 28, overflow: "hidden", textOverflow: "ellipsis" }}>{p.nome}</span><span className="lb nw" style={{ fontSize: 13, color: C.mute }}>{p.tipo === "sdr" ? "SDR" : "Closer"}</span></div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>{longo
+          // nome comprido ao lado do selo: quebra em ate 2 linhas (nome em cima, sobrenome embaixo) em vez de cortar com "..."
+          ? <span className="vl" title={p.nome} style={{ fontSize: 22, lineHeight: 1.05, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{p.nome}</span>
+          : <span className="vl nw" title={p.nome} style={{ fontSize: comSelo ? 24 : 28, overflow: "hidden", textOverflow: "ellipsis" }}>{p.nome}</span>}<span className="lb nw" style={{ fontSize: 13, color: C.mute }}>{p.tipo === "sdr" ? "SDR" : "Closer"}</span></div>
         {p.tipo === "closer" && temItem(q, "funil") && <><div style={{ flex: 1 }} /><Conversao c={conv} selo /></>}
         {p.tipo === "sdr" && graf && sem && <><div style={{ flex: 1 }} /><QuadroSemRetorno s={p.semRetorno!} nome={p.nome} cabecalho /></>}
       </div>
@@ -760,11 +769,11 @@ function Cartao({ p, ritmoPct, q, conv, largo }: { p: Pessoa; ritmoPct: number; 
           linhas: p.marcacoes.lista.map((l) => ({ cliente: l.cliente, data: l.data, detalhe: l.origem === "crm" ? `CRM${l.cortesia ? " · cortesia" : ""}${l.movidoPor ? ` · por ${l.movidoPor}` : ""}` : "Conversa", em: l.em })) } : null} />}
       {/* ligacoes atendidas do SDR 1 (pedido da gestao, 11/12/2026); o closer (Walter) nao mostra mais as reunioes agendadas */}
       {p.ligacoes && !p.sdr2 && temItem(q, "ligacoes_sdr") && <MetaBarra rotulo="Ligações atendidas" extra={`de ${inteiro(p.ligacoes.total)} feitas`} v={p.ligacoes.v} meta={p.ligacoes.meta} ritmoPct={ritmoPct} compacto={compacto} linha={apertado} />}
-      {reun && <QuadroMeta rotulo="Reuniões realizadas" v={p.reunioes!.v} meta={p.reunioes!.meta} ritmoPct={ritmoPct} compacto={compacto}
+      {reun && <QuadroMeta rotulo="Reuniões realizadas" v={p.reunioes!.v} meta={p.reunioes!.meta} ritmoPct={ritmoPct} compacto={compacto} linha={graf}
         modal={p.reunioes!.lista ? { titulo: `Reuniões realizadas · ${p.nome}`, sub: "cartões que entraram na etapa “Diagnóstico realizado” do CRM no período", linhas: p.reunioes!.lista } : null} />}
       {/* SDR 2: presenca no workshop e reunioes (etapas do funil Workshop), so o numero; clicar abre os cartoes */}
       {p.sdr2 && ([["Presença no workshop", "Veio ao workshop", p.sdr2.presenca], ["Reuniões agendadas", "Diagnóstico agendado", p.sdr2.agendadas], ["Reuniões realizadas", "Diagnóstico realizado", p.sdr2.realizadas]] as const).map(([rotulo, etapa, x]) =>
-        <QuadroMeta key={rotulo} rotulo={rotulo} v={x.v} meta={x.meta} ritmoPct={ritmoPct} compacto={compacto} bloco={!graf}
+        <QuadroMeta key={rotulo} rotulo={rotulo} v={x.v} meta={x.meta} ritmoPct={ritmoPct} compacto={compacto} bloco={!graf} linha={graf}
           modal={{ titulo: `${rotulo} · ${p.nome}`, sub: `cartões que entraram na etapa “${etapa}” do CRM no período`, linhas: x.lista }} />)}
       {graf ? <>
         {/* com o grafico (11/12/2026): follow-ups com o grafico na largura toda; leads sem retorno no cabecalho (SDR) ou ao
