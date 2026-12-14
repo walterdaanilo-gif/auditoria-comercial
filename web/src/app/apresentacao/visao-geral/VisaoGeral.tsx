@@ -375,7 +375,8 @@ function MetaBarra({ rotulo, extra, v, meta, ritmoPct, compacto = false, bloco =
   if (meta == null) return (
     <div className="row nw" style={{ alignItems: "baseline", gap: 8 }}>{titulo}<div style={{ flex: 1 }} /><span className="vl" style={{ fontSize: compacto ? 32 : 40 }}>{inteiro(v)}</span></div>
   );
-  const pct = meta > 0 ? (v / meta) * 100 : 0;
+  // meta 0 = ja passou da meta do mes, no periodo de um dia (meta do dia que compensa): conta como batida
+  const pct = meta > 0 ? (v / meta) * 100 : 100;
   const dif = pct - ritmoPct, tom = tomPorDiferenca(dif);
   if (linha) return (
     <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -805,7 +806,7 @@ function PorPessoa({ d, q }: { d: VisaoGeralDados; q: QuadroCfg }) {
   const ritmoPct = (Math.max(per.diaUtil, 1) / per.diasUteisMes) * 100;
   return (
     <div className="cd" style={{ padding: "16px 24px 20px", display: "flex", flexDirection: "column", gap: 8 }}>
-      <div className="row" style={{ gap: 16, minHeight: 30 }}><span className="lb nw" style={{ fontSize: 18 }}>{tituloDe(q)}</span><span className="mu nw">real / meta do período</span>
+      <div className="row" style={{ gap: 16, minHeight: 30 }}><span className="lb nw" style={{ fontSize: 18 }}>{tituloDe(q)}</span><span className="mu nw">{!per.mensal && per.de === per.ate ? "real / meta do dia (compensa o que faltou ou sobrou no mês)" : "real / meta do período"}</span>
         <div style={{ flex: 1 }} />
         {!d.demo && <PeriodoSeletor chave="p" compacto seguir={!d.pessoasPeriodo} p={per.p} de={per.de} ate={per.ate} detalhe={detalheDe(per)} />}
       </div>
