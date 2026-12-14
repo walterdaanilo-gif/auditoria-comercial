@@ -245,8 +245,10 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
   };
   // o cruzamento continua com todos os negocios (como antes de 24/11): so tira da conversa o que o CRM ja tem
   cruzar(linhas as (Resultado & { fone?: string })[], todasCrm.filter((v) => !v.repetidaDe), (c) => !foraDasEtapas(c as CrmCruzado & { chat_id?: string | null }));
+  // telefone e se o negocio foi perdido, de cada linha de inscricao no workshop (para achar o cartao duplicado no mesmo dia, abaixo)
+  const infoIns = new Map<string, { fone: string; perdido: boolean }>();
   // so o periodo pedido (o resto foi buscado so para o cruzamento); o negocio que so repete produtos aparece riscado, sem somar
-  for (const v of todasCrm.filter((x) => x.dia >= de && x.dia <= ate) as (CrmCruzado & { chat_id?: string | null })[]) {
+  for (const v of todasCrm.filter((x) => x.dia >= de && x.dia <= ate) as (CrmCruzado & { chat_id?: string | null; status?: string })[]) {
     const fora = foraDasEtapas(v);
     const ets = v.dia >= REGRA_ETAPAS_DESDE && v.chat_id ? (etapasDoChat.get(v.chat_id) ?? []).filter((x) => x !== "renovacao") : [];
     const etapa = ets.length ? (ets.includes("venda_fechada") ? "venda_fechada" : ets[0]) : undefined;
@@ -255,6 +257,7 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
     // cartao novo em Inscrito no workshop de quem ja pagou o produto em outro negocio (ex.: Joao Paulo, Mariana Ribeiro em 08/12):
     // conta como inscricao de R$ 0, igual ao SSB; o valor ja contou no primeiro negocio (gestao, 11/12/2026)
     const reinscricao = !!daInscricao && !!v.repetidaDe;
+    if (daInscricao) infoIns.set(`c:${v.deal_id}`, { fone: v.fone, perdido: v.status === "lost" });
     linhas.push({
       chave: `c:${v.deal_id}`, origem: "crm", id: null, auditoriaId: null, data: v.dia,
       vendedorId: daInscricao ? daInscricao.responsavel ?? null : (ALTOS.includes(v.tipo) ? closerDe(v.campos) : null) ?? v.vendedor_id ?? v.vendedorConversa ?? null,
@@ -270,6 +273,8 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
   for (const e of semNegocio.filter((x) => x.dia >= de && x.dia <= ate)) {
     const n = e.negocio, c = conv.get(e.conversa_id);
     const ins = e.etapa === "inscrito_no_workshop", reinscricao = ins && !!n; // voltou a Inscrito no mesmo negocio: o valor ja contou
+    // sem negocio = a conversa so tem negocio perdido (a busca traz so ganho e aberto): conta como perdido
+    if (ins) infoIns.set(`e:${e.conversa_id}:${e.etapa}:${e.dia}`, { fone: chaveFone(n?.telefone ?? c?.telefone), perdido: !n || n.status === "lost" });
     linhas.push({
       chave: `e:${e.conversa_id}:${e.etapa}:${e.dia}`, origem: "crm", id: null, auditoriaId: null, data: e.dia,
       vendedorId: ins ? e.responsavel ?? null : n?.vendedor_id ?? e.vendedor_id ?? c?.vendedor_id ?? null,
@@ -304,6 +309,20 @@ export async function listarResultados(db: SupabaseClient, org: string, de: stri
   // inscricao de teste (cliente com "teste" no nome, ex.: "TESTE Claude Um"): aparece riscada, nao conta como inscrito
   // nem no faturamento (pedido da gestao, 07/12/2026)
   for (const r of linhas) if (r.etapa === "inscrito_no_workshop" && !r.duplicada && /\bteste\b/i.test(r.cliente ?? "")) r.duplicada = "inscrição de teste";
+  // a mesma pessoa (telefone) inscrita em DOIS cartoes no MESMO dia conta 1 (gestao, 14/12/2026; ex.: Carlos Augusto em 10/12, um
+  // cartao no numero da SDR e outro no Comercial inbound, depois perdido como "Lead duplicado"; Tatiane da Silva em 04/12).
+  // Fica o cartao que nao foi perdido (e, empatando, o de maior valor); o outro aparece riscado
+  const mesmoDia = new Map<string, Resultado[]>();
+  for (const r of linhas) {
+    const i = infoIns.get(r.chave);
+    if (!i?.fone || r.etapa !== "inscrito_no_workshop" || r.duplicada || r.excluida) continue;
+    mesmoDia.set(`${i.fone}|${r.data}`, [...(mesmoDia.get(`${i.fone}|${r.data}`) ?? []), r]);
+  }
+  for (const g of mesmoDia.values()) {
+    if (g.length < 2) continue;
+    g.sort((a, b) => Number(infoIns.get(a.chave)!.perdido) - Number(infoIns.get(b.chave)!.perdido) || (b.valor ?? 0) - (a.valor ?? 0));
+    for (const r of g.slice(1)) r.duplicada = "inscrição repetida: a mesma pessoa em outro cartão no mesmo dia";
+  }
   // desde 24/11: inscrito no workshop com valor zerado no CRM e cortesia (R$ 0): continua na lista (conta como inscrito)
   // e nos convites, mas nao soma no faturamento
   for (const r of linhas) {
