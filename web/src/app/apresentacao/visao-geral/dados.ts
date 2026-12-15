@@ -81,7 +81,9 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   const etapasEntre = (de: string, ate: string) => db.from("crm_etapas").select("conversa_id,vendedor_id,etapa,anterior,em,crm_conversas(contato_nome,telefone)").eq("org_id", org).or("etapa.like.%diagnostico_realizado,etapa.like.%reuniao_de_diagnostico,etapa.like.%diagnostico_agendado,etapa.like.%veio_ao_workshop%,etapa.eq.resolved,etapa.eq.custom_vendas_2_ganho,etapa.eq.custom_vendas_2_proposta_enviada,etapa.eq.custom_vendas_2_em_negociacao")
     .gte("em", `${de}T00:00:00-03:00`).lte("em", `${ate}T23:59:59.999-03:00`).limit(5000);
   const ontem = somaDias(hoje, -1);
-  const [rRes, rPerf, rInst, rCfg, resultados, rTem, rSem, rEtapas, rFup, rPres, rIns, rInterno, rHist, rMes, rPessoas, rResAntes, rEtapasAntes] = await Promise.all([
+  // historico das reunioes ate 60 dias antes do que a TV olha (regra do cartao antigo arrumado, abaixo)
+  const inicioOlhado = compensa ? mes01 : ini;
+  const [rRes, rPerf, rInst, rCfg, resultados, rTem, rSem, rEtapas, rFup, rPres, rIns, rInterno, rHist, rMes, rPessoas, rResAntes, rEtapasAntes, rReunHist] = await Promise.all([
     comRetentativa(() => db.rpc("resumo_sdr2", { p_from: ini, p_to: hoje })),
     db.from("profiles").select("id,nome,funcao,ativo,foto_url").order("nome"),
     db.from("instancias_whatsapp").select("vendedor_id").eq("org_id", org),
@@ -121,6 +123,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     // meta do dia que compensa: o que cada um ja fez no mes antes do dia (conversas, ligacoes e etapas do CRM)
     compensa ? comRetentativa(() => db.rpc("resumo_sdr2", { p_from: mes01, p_to: ontem })) : Promise.resolve(null),
     compensa ? etapasEntre(mes01, ontem) : Promise.resolve(null),
+    etapasEntre(somaDias(inicioOlhado, -60), somaDias(inicioOlhado, -1)),
   ]);
 
   const nomeDe = new Map(((rPerf.data ?? []) as Perfil[]).map((p) => [p.id, p.nome])); // quem vendeu, na lista de vendas do produto
@@ -209,8 +212,27 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   // metas do SDR 2 (Configuracoes): por dia util x dias uteis, igual as do SDR 1. Sem meta: null (a TV mostra so o numero)
   // funil do closer: cada cartao conta uma vez por etapa no periodo (vai e volta de coluna nao repete)
   type Etapa = { conversa_id: string; vendedor_id: string | null; etapa: string; anterior?: string | null; em: string; crm_conversas: { contato_nome: string | null; telefone: string | null } | null };
-  const etapas = rEtapas.error ? null : ((rEtapas.data ?? []) as unknown as Etapa[]);
-  const etapasAntes = !compensa ? [] : !rEtapasAntes || rEtapasAntes.error ? null : ((rEtapasAntes.data ?? []) as unknown as Etapa[]);
+  const etapasBrutas = rEtapas.error ? null : ((rEtapas.data ?? []) as unknown as Etapa[]);
+  const etapasAntesBrutas = !compensa ? [] : !rEtapasAntes || rEtapasAntes.error ? null : ((rEtapasAntes.data ?? []) as unknown as Etapa[]);
+  // CARTAO ANTIGO ARRUMADO (Bruno, 15/12/2026): "Diagnostico realizado" do funil Workshop de quem ja teve reuniao realizada de 3 a
+  // 60 dias antes nao e reuniao nova, e so o cartao velho sendo levado para o fim do funil (ex.: Helena Azevedo, reuniao com o
+  // Walter em 26/11, cartao do Workshop movido em 15/12: o Walter fez 3 reunioes nesse dia, nao 4). Nao conta nem para o closer
+  // nem para a Wyllyanne. Marcado no Workshop ate 2 dias depois da reuniao no Vendas 2 continua contando (ex.: Rafael Alves,
+  // Walter em 02/12 e Workshop em 03/12): e a mesma reuniao anotada com atraso.
+  const fone8 = (e: Etapa) => (e.crm_conversas?.telefone ?? "").replace(/\D/g, "").slice(-8);
+  const diaDe = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  const reunioesPorFone = new Map<string, string[]>(); // telefone -> dias com reuniao realizada (qualquer funil)
+  for (const e of [...(rReunHist.error ? [] : ((rReunHist.data ?? []) as unknown as Etapa[])), ...(etapasAntesBrutas ?? []), ...(etapasBrutas ?? [])]) {
+    const f = fone8(e);
+    if (f.length === 8 && reuniaoCloser(e)) reunioesPorFone.set(f, [...(reunioesPorFone.get(f) ?? []), diaDe(e.em)]);
+  }
+  const cartaoAntigo = (e: Etapa) => {
+    if (!realizadoWorkshop(e)) return false;
+    const f = fone8(e), d = diaDe(e.em), de = somaDias(d, -60), ate = somaDias(d, -3);
+    return f.length === 8 && (reunioesPorFone.get(f) ?? []).some((x) => x >= de && x <= ate);
+  };
+  const etapas = etapasBrutas && etapasBrutas.filter((e) => !cartaoAntigo(e));
+  const etapasAntes = etapasAntesBrutas && etapasAntesBrutas.filter((e) => !cartaoAntigo(e));
   // Reunioes realizadas (closer) = cartao que ENTROU em "Diagnostico realizado" no funil do CRM, no periodo (historico de etapas,
   // desde 12/11/2026), do vendedor dono da conversa. So a etapa conta (pedido da gestao, 25/11). A mesma conversa conta uma vez.
   // card que chega em "Diagnostico agendado" vindo do funil Vendas 2 (card do closer arrastado para o Workshop) nao conta para o
