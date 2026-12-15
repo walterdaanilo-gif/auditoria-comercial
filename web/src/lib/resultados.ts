@@ -378,9 +378,11 @@ export function dataDoCampo(campos: Record<string, unknown> | null | undefined, 
 const REGRA_ALIMENTACAO_DESDE = "2026-11-16";
 export function diaDaVenda(v: { ganho_em: string; aberto_em?: string | null; campos?: Record<string, unknown> | null; comprovante?: string; dia_venda_manual?: string | null; etapa_em?: string }, tipo: string, item?: { visto_em?: string | null } | null): { dia: string; certo: boolean } {
   if (v.dia_venda_manual) return { dia: String(v.dia_venda_manual).slice(0, 10), certo: true }; // dia acertado a mao pela gestao vale sobre tudo
-  if (v.etapa_em) return { dia: diaBR(v.etapa_em), certo: true }; // desde 24/11: o dia em que o cartao entrou na etapa de venda
+  // "Data da venda" preenchida pelo closer no negocio do CRM vale antes do dia da etapa (gestao, 15/12/2026): o cartao que volta
+  // para Ganho depois (ex.: Fabio Henrique, vendido em 09/11 e ganho de novo em 03/12) continua no dia real da venda
   const doCampo = dataDoCampo(v.campos, tipo);
   if (doCampo) return { dia: doCampo, certo: true };
+  if (v.etapa_em) return { dia: diaBR(v.etapa_em), certo: true }; // desde 24/11: o dia em que o cartao entrou na etapa de venda
   if (item?.visto_em) return { dia: diaBR(item.visto_em), certo: true }; // produto acrescentado depois num negocio que ja existia
   if (v.comprovante && tipo !== "workshop") return { dia: diaBR(v.comprovante), certo: true }; // cliente mandou o comprovante na conversa
   const ganho = diaBR(v.ganho_em);
