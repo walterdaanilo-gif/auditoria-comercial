@@ -127,7 +127,17 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     // periodo no passado: cartao movido depois do fim do periodo pode ter a reuniao (Data do diagnostico) dentro dele
     hoje < hojeReal ? etapasEntre(somaDias(hoje, 1), hojeReal) : Promise.resolve(null),
     // "Data do diagnostico" (e a do reagendamento) dos negocios do CRM: o dia em que a reuniao aconteceu
-    db.from("crm_vendas").select("chat_id,campos").eq("org_id", org).not("chat_id", "is", null).limit(10000),
+    // o banco entrega no maximo 1000 linhas por consulta (a Weevo ja passa de 1.400 negocios): le em paginas
+    (async () => {
+      const data: { chat_id: string; campos: Record<string, unknown> | null }[] = [];
+      for (let de = 0; de < 20000; de += 1000) {
+        const r = await db.from("crm_vendas").select("chat_id,campos").eq("org_id", org).not("chat_id", "is", null).order("deal_id").range(de, de + 999);
+        if (r.error) return { data: null, error: r.error };
+        data.push(...((r.data ?? []) as typeof data));
+        if ((r.data ?? []).length < 1000) break;
+      }
+      return { data, error: null };
+    })(),
   ]);
 
   const nomeDe = new Map(((rPerf.data ?? []) as Perfil[]).map((p) => [p.id, p.nome])); // quem vendeu, na lista de vendas do produto
