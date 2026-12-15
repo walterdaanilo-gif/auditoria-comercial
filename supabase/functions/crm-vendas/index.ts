@@ -219,7 +219,46 @@ async function varrerEmpresa(org: Org, ate: number) {
     motivos[motivo] = (motivos[motivo] || 0) + 1;
     await espera(80);
   }
-  return { empresa: org.slug, produtos: produtos.length, conversas_no_crm: chats, paginas, na_fila: fila.size, lidos, gravados, removidos, falhas, motivos };
+  const reunioes = Date.now() < ate - 5000 ? await lerReunioes(org, chave, ate).catch((e) => ({ erro: String((e as Error).message).slice(0, 80) })) : { pulou: "sem tempo" };
+  return { empresa: org.slug, produtos: produtos.length, conversas_no_crm: chats, paginas, na_fila: fila.size, lidos, gravados, removidos, falhas, motivos, reunioes };
+}
+
+// ---------- campos do negocio dos cartoes de reuniao realizada (15/12/2026) ----------
+// A TV conta a reuniao no dia da "Data do diagnostico" do negocio (Bruno, 15/12/2026), mas a crm_vendas so le o negocio quando o
+// cartao vira venda: o cartao do Vendas 2 em Diagnostico realizado (negocio aberto, sem valor) ficava sem a data. Aqui le o
+// negocio atual de cada conversa que entrou numa etapa de reuniao nos ultimos 60 dias e guarda os campos em crm_negocio_campos
+// (tabela separada: nao mexe em vendas nem inscricoes). Le de novo quando o cartao muda de etapa depois da ultima leitura e, nos
+// cartoes com reuniao nos ultimos 14 dias, a cada 6 h (a data e corrigida no CRM quando a reuniao e remarcada).
+const ETAPAS_REUNIAO = ["custom_vendas_2_diagnostico_realizado", "custom_vendas_2_proposta_enviada", "custom_vendas_2_em_negociacao", "custom_vendas_2_ganho", "resolved"];
+const MAX_REUNIOES = 40;
+async function lerReunioes(org: Org, chave: string, ate: number) {
+  const agora = Date.now();
+  const ultima = new Map<string, number>(); // conversa -> ultima entrada numa etapa de reuniao
+  for (let de = 0; de < 10000; de += 1000) {
+    const { data, error } = await sb.from("crm_etapas").select("conversa_id,em").eq("org_id", org.id).in("etapa", ETAPAS_REUNIAO)
+      .gte("em", new Date(agora - 60 * 86400_000).toISOString()).order("em").range(de, de + 999);
+    if (error) throw new Error(`crm_etapas: ${error.message}`);
+    for (const e of (data ?? []) as { conversa_id: string; em: string }[]) ultima.set(e.conversa_id, Math.max(ultima.get(e.conversa_id) ?? 0, Date.parse(e.em)));
+    if ((data ?? []).length < 1000) break;
+  }
+  const lidos = new Map<string, number>((await todas("crm_negocio_campos", "chat_id,lido_em", org.id, "chat_id")).map((l: any) => [l.chat_id, Date.parse(l.lido_em)]));
+  const fila = [...ultima].filter(([chat, em]) => {
+    const lido = lidos.get(chat);
+    return lido == null || lido < em || (em > agora - 14 * 86400_000 && lido < agora - 6 * 3600_000);
+  }).sort((a, b) => (lidos.has(a[0]) ? 1 : 0) - (lidos.has(b[0]) ? 1 : 0) || b[1] - a[1]).slice(0, MAX_REUNIOES); // nunca lidos primeiro
+  let lidas = 0, falhas = 0;
+  for (const [chat] of fila) {
+    if (Date.now() > ate) break;
+    const r = await q5(`/conversations/${chat}/deal`, chave);
+    if (r.status === 200 || r.status === 404) {
+      const d = r.status === 200 ? r.corpo : null;
+      await sb.from("crm_negocio_campos").upsert({ chat_id: chat, org_id: org.id, deal_id: d?.id ?? null,
+        campos: d?.field_values && typeof d.field_values === "object" ? d.field_values : {}, lido_em: new Date().toISOString() });
+      lidas++;
+    } else falhas++;
+    await espera(80);
+  }
+  return { cartoes: ultima.size, na_fila: fila.length, lidas, falhas };
 }
 
 // ---------- historico de etapas pelo aviso do CRM ----------

@@ -136,6 +136,14 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
         data.push(...((r.data ?? []) as typeof data));
         if ((r.data ?? []).length < 1000) break;
       }
+      // + negocio dos cartoes de reuniao sem venda (crm_negocio_campos, lido pela crm-vendas desde 15/12/2026). Se a tabela
+      // ainda nao existir ou falhar, segue so com a crm_vendas
+      for (let de = 0; de < 20000; de += 1000) {
+        const r = await db.from("crm_negocio_campos").select("chat_id,campos").eq("org_id", org).order("chat_id").range(de, de + 999);
+        if (r.error) break;
+        data.push(...((r.data ?? []) as typeof data));
+        if ((r.data ?? []).length < 1000) break;
+      }
       return { data, error: null };
     })(),
   ]);
