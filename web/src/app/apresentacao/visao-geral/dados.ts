@@ -22,6 +22,11 @@ const ehSdr2 = (p: { nome: string }) => /^wyllyanne\b/i.test(p.nome.trim());
 // fora, pedido da gestao 07/12/2026). "Diagnostico realizado" do funil Workshop e a coluna de Ganho dele, que a API do CRM manda como
 // "resolved" (coluna padrao renomeada, como o Inscrito no workshop = "waiting"); conta toda entrada nela (gestao, 09/12/2026)
 const ETAPA_PRESENCA = /veio_ao_workshop/, ETAPA_AGENDADO = /^custom_diagnostico_agendado$/, ETAPA_REALIZADO = /^resolved$/;
+// "resolved" e a coluna final de VARIOS funis: so conta como Diagnostico realizado do Workshop o cartao que veio de uma etapa do
+// proprio funil Workshop (Veio ao workshop, Diagnostico agendado ou reagendado, Inscrito), para um cartao de outro funil que
+// termine em "resolved" nao virar reuniao (15/12/2026; em dezembro nenhum cartao da Weevo mudou com isso)
+const DO_FUNIL_WORKSHOP = /^(custom_veio_ao_workshop_|custom_diagnostico_(agendado|reagendado)$|waiting$)/;
+const realizadoWorkshop = (e: { etapa: string; anterior?: string | null }) => ETAPA_REALIZADO.test(e.etapa) && DO_FUNIL_WORKSHOP.test(e.anterior ?? "");
 // reuniao feita pelo closer = "Diagnostico realizado" do funil Vendas 2. So o codigo exato: "Veio ao workshop" do funil Workshop tambem
 // termina em diagnostico_realizado (custom_veio_ao_workshop_diagnostico_realizado) e entrava por engano (gestao, 09/12/2026)
 // O cartao que o closer levou direto para "Ganho" (sem passar por Diagnostico realizado) tambem conta: se fechou, a reuniao
@@ -32,8 +37,11 @@ const ETAPA_REALIZADO_CLOSER = /^custom_vendas_2_(diagnostico_realizado|ganho)$/
 // vez. Igual ao SSB (gestao, 14/12/2026: ex. Eduardo Felipe e Julia Beatriz em 26/11 contam; Felipe Lopes em 10/12 nao)
 const ETAPA_PULOU_CLOSER = /^custom_vendas_2_(proposta_enviada|em_negociacao)$/;
 const DEPOIS_DA_REUNIAO = /^custom_vendas_2_(diagnostico_realizado|proposta_enviada|em_negociacao|ganho|perdido)$/;
+// O closer faz TODAS as reunioes (as que a Wyllyanne agenda e as outras): o cartao marcado como "Diagnostico realizado" no funil
+// Workshop tambem e reuniao dele, mesmo sem cartao no Vendas 2 (Bruno, 15/12/2026: ex. Afrisio, Anne, Tatiana e Helena em 15/12).
+// Assim o closer nunca fica com menos reunioes realizadas que a Wyllyanne. Cada pessoa (telefone) conta uma vez.
 const reuniaoCloser = (e: { etapa: string; anterior?: string | null }) =>
-  ETAPA_REALIZADO_CLOSER.test(e.etapa) || (ETAPA_PULOU_CLOSER.test(e.etapa) && !DEPOIS_DA_REUNIAO.test(e.anterior ?? ""));
+  ETAPA_REALIZADO_CLOSER.test(e.etapa) || (ETAPA_PULOU_CLOSER.test(e.etapa) && !DEPOIS_DA_REUNIAO.test(e.anterior ?? "")) || realizadoWorkshop(e);
 type Filtro = string | RegExp | typeof reuniaoCloser;
 const ddmm = (d: string) => d.slice(8, 10) + "/" + d.slice(5, 7);
 const util = ehUtil; // seg a sex, sem feriado nacional
@@ -211,7 +219,10 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
   const vemDeVendas2 = (e: { anterior?: string | null }) => /^custom_vendas_2_/.test(e.anterior ?? "");
   // reuniao do closer conta por pessoa (telefone), como o SSB; o resto, por cartao
   const chaveDe = (e: Etapa, fim: Filtro) => (fim === reuniaoCloser && (e.crm_conversas?.telefone ?? "").replace(/\D/g, "").slice(-8)) || e.conversa_id;
-  const noFunilEm = (lista: Etapa[], id: string | null, fim: Filtro, semVendas2 = false) => new Set(lista.filter((e) => (id === null || e.vendedor_id === id) && daEtapa(e, fim) && !(semVendas2 && vemDeVendas2(e))).map((e) => chaveDe(e, fim))).size;
+  // de quem e a entrada: o responsavel do cartao; o Diagnostico realizado do funil Workshop (cartao do SDR) e do closer, se ha um so
+  const umCloser = closers.length === 1 ? closers[0].id : null;
+  const doDono = (e: Etapa, id: string | null, fim: Filtro) => id === null || e.vendedor_id === id || (fim === reuniaoCloser && id === umCloser && realizadoWorkshop(e));
+  const noFunilEm = (lista: Etapa[], id: string | null, fim: Filtro, semVendas2 = false) => new Set(lista.filter((e) => doDono(e, id, fim) && daEtapa(e, fim) && !(semVendas2 && vemDeVendas2(e))).map((e) => chaveDe(e, fim))).size;
   const noFunil = (id: string | null, fim: Filtro, semVendas2 = false) => noFunilEm(etapas ?? [], id, fim, semVendas2);
   // metas do SDR 2 (Configuracoes): por dia util, igual as do SDR 1. Sem meta: null (a TV mostra so o numero)
   const metaSdr2 = (k: "presenca" | "agendadas" | "realizadas", fim: Filtro, semVendas2 = false): number | null =>
@@ -224,7 +235,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
     const porConversa = new Map<string, Etapa>();
     for (const e of etapas ?? []) {
       const k = chaveDe(e, fim);
-      if ((id === null || e.vendedor_id === id) && daEtapa(e, fim) && !(semVendas2 && vemDeVendas2(e)) && (!porConversa.has(k) || e.em < porConversa.get(k)!.em)) porConversa.set(k, e);
+      if (doDono(e, id, fim) && daEtapa(e, fim) && !(semVendas2 && vemDeVendas2(e)) && (!porConversa.has(k) || e.em < porConversa.get(k)!.em)) porConversa.set(k, e);
     }
     return [...porConversa.values()].sort((x, y) => y.em.localeCompare(x.em))
       .map((e) => ({ cliente: e.crm_conversas?.contato_nome?.trim() || e.crm_conversas?.telefone || "—", data: quandoBR(e.em), em: e.em }));
@@ -260,7 +271,7 @@ export async function montarVisaoGeral(org: string, periodo: Periodo): Promise<V
       sdr2: tipo === "sdr" && ehSdr2(p) && etapas ? {
         presenca: { v: noFunil(null, ETAPA_PRESENCA), meta: metaSdr2("presenca", ETAPA_PRESENCA), lista: listaReunioes(null, ETAPA_PRESENCA) },
         agendadas: { v: noFunil(null, ETAPA_AGENDADO, true), meta: metaSdr2("agendadas", ETAPA_AGENDADO, true), lista: listaReunioes(null, ETAPA_AGENDADO, true) },
-        realizadas: { v: noFunil(null, ETAPA_REALIZADO), meta: metaSdr2("realizadas", ETAPA_REALIZADO), lista: listaReunioes(null, ETAPA_REALIZADO) },
+        realizadas: { v: noFunil(null, realizadoWorkshop), meta: metaSdr2("realizadas", realizadoWorkshop), lista: listaReunioes(null, realizadoWorkshop) },
       } : null,
       followups: followupsDe(p.id), // SDR e closer: mesma regra (retrato do worker)
       // SDR e closer: leads dele sem retorno ha mais de 15 min (mesma conta do quadro do time), da espera mais longa para a mais curta
